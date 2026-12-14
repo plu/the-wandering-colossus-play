@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Last Train Standing · Haunted Pass</title>
+<title>Last Train Standing · Midnight Express</title>
 <style>
   body { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #151526; overflow: hidden }
   a { color: #ffda8e; text-decoration: none; font: bold 15px/36px system-ui, sans-serif }
@@ -56,7 +56,7 @@
     [.065,523,784], [.22,698,932], [.085,330,392,262],
     [.12,740,494,740], [.09,659,784,1047], [.105,185,110],
     [.14,523,659,784,1047,784,1047], [.17,392,330,294,196],
-    [.07,330,392,523,659,784,1047]
+    [.07,330,392,523,659,784,1047], [0.13,392,311,262,196], [0.18,1047,1397]
   ];
   let audio, master, muted = false;
   function enableAudio() {
@@ -434,6 +434,373 @@ function parcel(x,y,t,urgent) {
     disk(u,y-1,12,edge);
     label(u,y+5,"?",17,"#ffe388");
 }
+function inspector(t, angry, stamped) {
+    let edge = "#211733";
+    let coat = "#403567";
+    let brass = "#ffb94d";
+    let light = "#fff3bf";
+    let mint = "#69ebd2";
+    let glow = "#67ffdc45";
+    let bob = 7*sin(t*3);
+    let tremble = 0.0;
+    if (angry && ! stamped) {
+        mint = "#ff806e";
+        glow = "#ff653c55";
+        tremble = 3*sin(t*39);
+}
+    if (stamped) {
+        mint = "#b0fbd1";
+        bob += 4*sin(t*11);
+}
+    let x = 1153+tremble;
+    let y = 247+bob;
+    oval(x,y+47,117,131,glow);
+    for (let j=0; j<5; j++) {
+        let u = x-50+30*j+sin(t*5+j)*11;
+        let v = y+137+sin(t*5+j*1.3)*15;
+        oval(u,v,24,53,glow);
+        oval(u,v,17,40,mint);
+        disk(u-3,v+49,4+2*sin(t*5+j),light);
+}
+    for (let rim=0; rim<2; rim++) {
+        let color = edge;
+        if (rim == 1) {
+            color = coat;
+}
+        oval(x+11,y+102,78-6*rim,74-6*rim,color);
+        for (let j=0; j<4; j++) {
+            let u = x-39+34*j;
+            let v = y+140+11*cos(t*5+j);
+            oval(u,v,23-6*rim,30-6*rim,color);
+}
+}
+    line2(x-43,y+57,x-8,y+91,12,mint);
+    line2(x-8,y+91,x+46,y+51,12,mint);
+    for (let j=0; j<2; j++) {
+        for (let k=0; k<2; k++) {
+            let u = x-17+j*31;
+            let v = y+104+k*22;
+            disk(u,v,8,edge);
+            disk(u,v,5,brass);
+            disk(u-2,v-2,2,light);
+}
+}
+    oval(x,y,87,76,edge);
+    oval(x,y,81,69,mint);
+    oval(x-8,y-7,69,55,"#ccffec");
+    oval(x-15,y+38,23,20,edge);
+    if (angry && ! stamped) {
+        oval(x-15,y+45,17,9,"#f1647d");
+}
+    else {
+        oval(x-15,y+33,23,15,mint);
+}
+    for (let j=0; j<2; j++) {
+        let u = x-48+61*j;
+        let v = y-9;
+        disk(u,v,31,edge);
+        disk(u,v,26,light);
+        if (stamped) {
+            line2(u-10,v,u-2,v+8,6,edge);
+            line2(u-2,v+8,u+12,v-8,6,edge);
+}
+        else {
+            oval(u-10,v,11,15,edge);
+            disk(u-14,v-5,4,light);
+}
+        if (angry && ! stamped) {
+            line2(u-23,v-30+20*j,u+23,v-10-20*j,11,edge);
+}
+}
+    for (let j=0; j<7; j++) {
+        disk(x+39+sin(j*0.52)*13,y+j*10,5,edge);
+        disk(x+39+sin(j*0.52)*13,y+j*10,3,brass);
+}
+    for (let j=0; j<2; j++) {
+        let d = j*2-1;
+        let lift = sin(t*6)*4;
+        oval(x-19+d*25,y+27,29,13,edge);
+        disk(x-19+d*52,y+19+lift,15,edge);
+        disk(x-19+d*48,y+12+lift,9,mint);
+}
+    oval(x-21,y+12,21,15,edge);
+    oval(x-21,y+11,16,10,"#f47476");
+    oval(x-26,y+8,6,3,light);
+    oval(x+2,y-78,99,42,edge);
+    oval(x+2,y-79,92,35,coat);
+    oval(x-7,y-94,66,12,"#625890");
+    box(x-80,y-81,159,40,edge);
+    box(x-73,y-74,145,21,"#a73b5e");
+    box(x-73,y-62,145,8,brass);
+    oval(x-25,y-48,86,17,edge);
+    oval(x-28,y-51,74,8,"#453860");
+    disk(x-20,y-72,22,edge);
+    disk(x-20,y-72,17,brass);
+    line2(x-29,y-72,x-11,y-72,5,edge);
+    line2(x-20,y-81,x-20,y-63,5,edge);
+    let tx = 1070+sin(t*4)*4;
+    let ty = 362+bob+cos(t*6)*6;
+    if (angry && ! stamped) {
+        ty += 5*sin(t*23);
+}
+    oval(tx,ty,46,64,glow);
+    box(tx-33,ty-48,66,96,edge);
+    box(tx-28,ty-43,56,86,brass);
+    box(tx-23,ty-38,46,76,light);
+    for (let j=0; j<2; j++) {
+        disk(tx-32+64*j,ty+15,7,edge);
+}
+    for (let j=0; j<5; j++) {
+        box(tx-18+j*8,ty+13,5,3,"#ae6944");
+}
+    for (let j=0; j<7; j++) {
+        box(tx-19+j*6,ty+23,2+j%3,10,edge);
+}
+    disk(tx,ty-13,19,brass);
+    if (stamped) {
+        disk(tx,ty-13,15,edge);
+        line2(tx-9,ty-13,tx-2,ty-6,5,mint);
+        line2(tx-2,ty-6,tx+10,ty-21,5,mint);
+}
+    else {
+        disk(tx,ty-13,13,"#af533d");
+        disk(tx,ty-13,8,light);
+}
+    for (let j=0; j<3; j++) {
+        oval(tx+31,ty+j*10,14,9,edge);
+        oval(tx+31,ty+j*10,10,6,mint);
+}
+}
+const JUNCTION = 5;
+const HAUNTED = 0;
+const LANTERN = 1;
+const FOG = 2;
+const FOUNDRY = 3;
+const SNOW = 4;
+const TERMINUS = 5;
+const STOPS = ["Haunted Pass","Lantern Yard","Fogwater","Ember Foundry","Snowdrift","Terminus 13"];
+const GOODS = ["","Roller skates","Brass plating","Hot coals","Spare parts"];
+const BENEFIT = ["","Run 30% faster","Ghosts deal half damage","Each coal adds 20 more steam","Each rescue repairs 5 hull"];
+const COST = ["","Ghosts move 20% faster","Steam drains 20% faster","Fires spread sooner","Shorter tunnel signals"];
+let ink = "#332637";
+let cream = "#fff4cd";
+let express = false;
+let route = [HAUNTED];
+let stop_id = HAUNTED;
+let choice = 0;
+let stamps = 0;
+let ticket_left = 0.0;
+let stamp_flash = 0.0;
+let tune_order = [];
+let note_index = 0;
+function reset_express() {
+    express = false;
+    route = [HAUNTED];
+    stop_id = HAUNTED;
+    choice = 0;
+    stamps = 0;
+    ticket_left = 0.0;
+    stamp_flash = 0.0;
+    tune_order = [];
+    note_index = 0;
+}
+function upgrade(id) {
+    for (let j=0; j<route.length; j++) {
+        if (route[j] == id) {
+            return true;
+}
+}
+    return false;
+}
+function option_id(side) {
+    return route.length*2-1+side;
+}
+function make_tickets() {
+    stop_id = TERMINUS;
+    for (let i=0; i<3; i++) {
+        let first = randi()%2;
+        tune_order.push(first);
+        tune_order.push(1-first);
+}
+    ticket_left = 25.0;
+    cue(9);
+}
+function stamp_ticket() {
+    stamps += 1;
+    stamp_flash = 1.4;
+    ticket_left = 25.0;
+    cue(4);
+}
+function play_note(side) {
+    if (stamps != 2 || stamp_flash > 0) {
+        return;
+}
+    if (tune_order[note_index] == side) {
+        note_index += 1;
+        if (note_index == tune_order.length) {
+            stamp_ticket();
+}
+}
+    else {
+        note_index = max(0,note_index-1);
+        cue(5);
+}
+}
+function pill(x,y,w,h,c) {
+    box(x-w*0.5+h*0.5,y-h*0.5,w-h,h,c);
+    disk(x-w*0.5+h*0.5,y,h*0.5,c);
+    disk(x+w*0.5-h*0.5,y,h*0.5,c);
+}
+function junction_board() {
+    box(0,0,1280,720,"#110f25c9");
+    box(121,98,1038,506,ink);
+    box(127,104,1026,494,"#ffcf83");
+    box(131,108,1018,486,"#232039");
+    for (let i=0; i<2; i++) {
+        for (let j=0; j<2; j++) {
+            disk(150+i*980,127+j*448,7,"#ffce94");
+}
+}
+    label(640,163,"Midnight Express",38,cream);
+    label(640,200,"JUNCTION "+str(route.length)+" OF 2    /    Choose the next track",20,"#ffcb71");
+    for (let i=0; i<2; i++) {
+        let x = 400+i*480;
+        let id = option_id(i);
+        let paper = "#c5b9b0";
+        if (i == choice) {
+            paper = "#ffe4a0";
+}
+        box(x-208,236,416,218,paper);
+        for (let j=0; j<2; j++) {
+            disk(x-208+416*j,308,15,"#232039");
+}
+        label(x,283,STOPS[id],29,ink);
+        for (let j=0; j<23; j++) {
+            box(x-179+16*j,307,8,2,"#98634c");
+}
+        label(x,347,GOODS[id],21,"#146057");
+        label(x,378,BENEFIT[id],19,ink);
+        label(x,422,COST[id],18,"#953341");
+        if (choice == i) {
+            pill(x,461,186,35,"#75ebc3");
+            label(x,468,"SELECTED",17,ink);
+}
+}
+    label(640,525,"Upgrades last all night. Hazards last one stop.",20,cream);
+    label(640,565,"Left / Right to switch tracks     •     Use to depart",18,"#ffcb71");
+}
+function crossing_guides(t) {
+    if (stamps >= 2 || stamp_flash > 0) {
+        return;
+}
+    for (let j=0; j<2; j++) {
+        let x = 495+j*190;
+        disk(x,345,37+sin(t*5)*3,"#ffeaaa");
+        disk(x,345,30,"#513852");
+        let action = "TOSS";
+        if (j != stamps) {
+            action = "CATCH";
+}
+        let caption = 513+j*139;
+        pill(caption,235,78,25,ink);
+        label(caption,240,action,15,"#ffeaaa");
+}
+    let dir = 1-2*stamps;
+    for (let j=0; j<4; j++) {
+        let x = 590+dir*(j*26-51+int(t*63)%26);
+        line2(x-8*dir,335,x,345,5,"#ffec92");
+        line2(x-8*dir,355,x,345,5,"#ffec92");
+}
+}
+function ticket_board() {
+    for (let i=0; i<3; i++) {
+        let x = 1090+56*i;
+        let paper = "#ffcf83";
+        if (stamps > i) {
+            paper = "#7debb8";
+}
+        box(x-23,486,46,35,ink);
+        box(x-20,489,40,29,paper);
+        if (stamps > i) {
+            disk(x,503,9,ink);
+}
+        else {
+            label(x,510,str(i+1),18,ink);
+}
+}
+    pill(640,594,962,82,ink);
+    if (stamp_flash > 0 || stamps == 3) {
+        label(640,602,"Ticket punched!   "+str(stamps)+" / 3",28,"#75ebc3");
+        return;
+}
+    if (stamps < 2) {
+        let words = ["Pass COAL from left to right","Pass WATER from right to left"][stamps];
+        label(640,586,words,24,cream);
+        label(640,615,"Stand on the circles. Toss toward a partner with empty hands.",18,"#ffc652");
+}
+    else {
+        label(374,602,"Play the TOOT pattern",21,cream);
+        for (let i=0; i<tune_order.length; i++) {
+            let c = "#ad9bad";
+            if (i < note_index) {
+                c = "#75ebc3";
+}
+            else if (i == note_index) {
+                c = "#ffd266";
+}
+            pill(558+i*76,594,70,37,c);
+            label(558+i*76,600,["LEFT","RIGHT"][tune_order[i]],15,ink);
+}
+}
+    label(1050,602,str(int(ticket_left+0.999))+"s",22,"#ffbc57");
+}
+function route_sky(t) {
+    if (stop_id == HAUNTED) {
+        return;
+}
+    if (stop_id == LANTERN) {
+        for (let i=0; i<14; i++) {
+            let x = (1550+i*115-int(t*40)%1430)%1430-60;
+            let y = 104+sin(i*6.7+t)*27;
+            line2(x,0,x,y,2,ink);
+            disk(x,y,33,"#ffb3414b");
+            oval(x,y,15,20,"#ff8442");
+            oval(x,y,8,18,"#ffef9f");
+}
+}
+    else if (stop_id == FOG) {
+        for (let i=0; i<25; i++) {
+            oval((i*84+2100-int(t*60)%1700)%1700-210,110+i*13,211,52,"#8cffef2b");
+}
+}
+    else if (stop_id == FOUNDRY) {
+        box(0,0,1280,500,"#ff602546");
+        for (let i=0; i<13; i++) {
+            let x = (1560+i*116-int(t*70)%1508)%1508-105;
+            let y = 94+i*43%127;
+            box(x,y,45,450,"#42213a");
+            box(x-6,y,57,15,"#b24b44");
+            for (let j=0; j<5; j++) {
+                disk(x+22+sin(j*3.1+t*3)*19,y-int(t*44+j*19)%95,3,"#ffcf61");
+}
+}
+}
+    else if (stop_id == SNOW) {
+        box(0,0,1280,495,"#38a3ed52");
+        for (let i=0; i<108; i++) {
+            disk((i*193+2600-int(t*132)%1290)%1290,(int(t*70)+i*93)%520,i%3+2,"#e8faff");
+}
+}
+    else {
+        box(0,0,1280,485,"#12353396");
+        for (let i=0; i<8; i++) {
+            let x = (i*191+1528-int(t*97)%1528)%1528-175;
+            line2(x,480,x,94,15,"#1b2434");
+            disk(x,107,28,"#47efcc36");
+            disk(x,107,13,"#95f9da");
+}
+}
+}
 const EMPTY = 0;
 const COAL = 1;
 const WATER = 2;
@@ -445,8 +812,6 @@ const MAIL = 3;
 const REVIVE = 6;
 const RESCUE = 7;
 const PICKUP = 8;
-let ink = "#332637";
-let cream = "#fff4cd";
 let colors = ["#ff7156","#55d9e3"];
 let stations = [[245,350],[935,350],[444,416],[735,245],[355,245],[820,416]];
 let names_list = ["TOOT","TOOT","COAL","STOKE","MIX","WATER"];
@@ -484,6 +849,7 @@ let message = "";
 let notice = 0.0;
 let saved = 0;
 function reset() {
+    reset_express();
     px = [435.0,820.0];
     py = [337.0,337.0];
     face = [1,-1];
@@ -555,10 +921,13 @@ function solve(words) {
     crisis = 0;
     spread = false;
     saved += 1;
+    if (upgrade(SNOW)) {
+        hull = min(100,hull+5);
+}
     say(words,4);
 }
 function stoke(fuel) {
-    steam = min(100,steam+34);
+    steam = min(100,steam+34+20*int(upgrade(FOUNDRY)));
     bounce = 0.65;
     if (fuel == BOOST) {
         steam = 100;
@@ -664,13 +1033,20 @@ function interact(i) {
 }
     else if (j == 0 || j == 1) {
         pulse[j] = 0.48;
-        cue(1);
+        if (j == 0) {
+            cue(1);
+}
+        else {
+            cue(10);
+}
+        if (stop_id == TERMINUS) {
+            play_note(j);
+}
         if (panic > 0) {
             signal_lights[j] = true;
             if (signal_lights[0] && signal_lights[1]) {
                 panic = 0.0;
-                saved += 1;
-                say("Tunnel clear!",4);
+                solve_tunnel();
 }
 }
         if (ghost[j] >= 0) {
@@ -681,6 +1057,13 @@ function interact(i) {
         drop_item(i);
 }
 }
+function solve_tunnel() {
+    saved += 1;
+    if (upgrade(SNOW)) {
+        hull = min(100,hull+5);
+}
+    say("Tunnel clear!",4);
+}
 function encounter() {
     if (deck.length == 0) {
         deck = [FIRE,THIEF,MAIL];
@@ -689,7 +1072,12 @@ function encounter() {
     crisis = deck[slot];
     deck[slot] = deck[deck.length-1];
     deck.pop();
-    next_crisis += 14.0;
+    if (express && int(next_crisis)%60 == 47) {
+        next_crisis += 18.0;
+}
+    else {
+        next_crisis += 14.0;
+}
     deadline = 10.0;
     has_spread = false;
     fx = 469;
@@ -720,7 +1108,7 @@ function hazards(dt) {
         return;
 }
     deadline -= dt;
-    if (crisis == FIRE && deadline < 5 && ! has_spread) {
+    if (crisis == FIRE && deadline < 5+2*int(stop_id == FOUNDRY) && ! has_spread) {
         spread = true;
         has_spread = true;
 }
@@ -766,7 +1154,7 @@ function move_player(i,dt) {
 }
     walking[i] = dx != 0 || dy != 0;
     let old_x = px[i];
-    let speed = 260*dt/max(1,dist(dx,dy));
+    let speed = 260*(1+0.3*int(upgrade(LANTERN)))*dt/max(1,dist(dx,dy));
     px[i] += dx*speed;
     py[i] += dy*speed;
     px[i] = clamp(px[i],184,996);
@@ -791,10 +1179,22 @@ function move_player(i,dt) {
         if (dx == 0 && dy == 0) {
             dx = face[i];
 }
+        let on_mark = stop_id == TERMINUS && stamps < 2 && dist(px[i]-495-190*stamps,py[i]-345) <= 43;
+        if (on_mark) {
+            dx = 1-2*stamps;
+            dy = 0;
+}
         if (hands[i] == PARCEL) {
             solve("Return to sender!");
 }
-        loose.push([px[i],py[i],dx*540,dy*540,0.42,hands[i]]);
+        let vx = dx*540;
+        let vy = dy*540;
+        let partner = 1-i;
+        if (on_mark && dist(px[partner]-685+190*stamps,py[partner]-345) <= 43) {
+            vx = (px[partner]-px[i])/0.32;
+            vy = (py[partner]-py[i])/0.32;
+}
+        loose.push([px[i],py[i],vx,vy,0.42,hands[i],i,px[i]]);
         hands[i] = EMPTY;
 }
 }
@@ -830,9 +1230,14 @@ function projectiles(dt) {
         else {
             for (let i=0; i<2; i++) {
                 if (a[4] > 0 && a[4] < 0.30 && hands[i] == EMPTY && knocked[i] <= 0 && dist(px[i]-a[0],py[i]-a[1]) < 36) {
-                    hands[i] = a[5];
                     a[4] = -2;
-                    cue(0);
+                    if (valid_delivery(a,i)) {
+                        stamp_ticket();
+}
+                    else {
+                        hands[i] = a[5];
+                        cue(0);
+}
 }
 }
 }
@@ -853,15 +1258,83 @@ function projectiles(dt) {
 }
 }
 }
+function valid_delivery(cargo,receiver) {
+    if (stop_id != TERMINUS || stamp_flash > 0 || cargo[6] == receiver) {
+        return false;
+}
+    if (stamps == 0) {
+        return cargo[5] == COAL && cargo[7] < 590 && px[receiver] > 590;
+}
+    return stamps == 1 && cargo[5] == WATER && cargo[7] > 590 && px[receiver] < 590;
+}
+function board_train() {
+    if (tapped(0,0) || tapped(1,0)) {
+        choice = 0;
+}
+    if (tapped(0,1) || tapped(1,1)) {
+        choice = 1;
+}
+    if (tapped(0,4) || tapped(1,4)) {
+        stop_id = option_id(choice);
+        route.push(stop_id);
+        state = 1;
+        say(GOODS[stop_id]+" installed!",4);
+}
+}
+function arrival() {
+    rain = 0.0;
+    notice = 0.0;
+    if (route.length == 3) {
+        ghost = [-1.0,-1.0];
+        knocked = [0.0,0.0];
+        hands = [EMPTY,EMPTY];
+        loose = [];
+        steam = 100;
+        make_tickets();
+}
+    else {
+        choice = 0;
+        state = JUNCTION;
+        cue(4);
+}
+}
+function inspection(dt) {
+    notice = max(0,notice-dt);
+    if (stamp_flash > 0) {
+        stamp_flash = max(0,stamp_flash-dt);
+        if (stamp_flash == 0 && stamps == 3) {
+            state = 4;
+            cue(6);
+}
+        return;
+}
+    ticket_left -= dt;
+    if (ticket_left <= 0) {
+        hull -= 25;
+        ticket_left = 25.0;
+        say("Fare dodging!   -25 hull",5);
+}
+}
 function tick(dt) {
     if (tapped(0,7) || tapped(1,7)) {
         reset();
+        return;
+}
+    if (state == JUNCTION) {
+        board_train();
         return;
 }
     if (state == 0 || state == 1) {
         track_time += dt;
 }
     if (state == 0) {
+        if (tapped(0,4) || tapped(1,4)) {
+            state = 1;
+            express = true;
+            next_crisis = 5.0;
+            say("Midnight Express departing!",4);
+            return;
+}
         for (let i=0; i<2; i++) {
             for (let k=0; k<6; k++) {
                 if (held(i,k) || tapped(i,k)) {
@@ -885,12 +1358,33 @@ function tick(dt) {
 }
     elapsed += dt;
     bounce = max(0,bounce-dt);
+    if (stop_id == TERMINUS) {
+        inspection(dt);
+        if (hull <= 0) {
+            state = 3;
+            cue(7);
+            return;
+}
+        if (stamp_flash <= 0 && state == 1) {
+            for (let i=0; i<2; i++) {
+                pulse[i] = max(0,pulse[i]-dt);
+                move_player(i,dt);
+}
+            projectiles(dt);
+}
+        return;
+}
     hazards(dt);
     if (elapsed >= next_panic) {
-        panic = 8.0;
+        panic = 8.0-2*int(stop_id == SNOW);
         signal_lights = [false,false];
         cue(3);
-        next_panic += 29.0;
+        if (express && int(next_panic)%60 == 50) {
+            next_panic += 31.0;
+}
+        else {
+            next_panic += 29.0;
+}
 }
     if (panic > 0) {
         panic -= dt;
@@ -899,21 +1393,22 @@ function tick(dt) {
             say("Tunnel scrape!   -22 hull",5);
 }
 }
-    steam = max(0,steam-dt*2.7);
+    steam = max(0,steam-dt*2.7*(1+0.2*int(stop_id == FOG)));
     if (steam <= 0) {
         hull -= dt*6;
 }
     for (let i=0; i<2; i++) {
         pulse[i] = max(0,pulse[i]-dt);
-        let pace = 1+elapsed/140.0;
+        let pace = (1+min(elapsed,100)/140.0)*(1+0.2*int(stop_id == LANTERN));
         if (rain > 0) {
             pace *= 0.5;
 }
         ghost[i] += dt*pace;
         if (ghost[i] >= 9) {
-            hull -= 14;
+            let damage = 14-7*int(upgrade(FOG));
+            hull -= damage;
             ghost[i] = -2.0;
-            say("Ghost strike!   -14 hull",5);
+            say("Ghost strike!   -"+str(damage)+" hull",5);
 }
         move_player(i,dt);
 }
@@ -922,15 +1417,13 @@ function tick(dt) {
         state = 3;
         cue(7);
 }
-    else if (elapsed >= 90) {
+    else if (express && elapsed >= 60*route.length) {
+        arrival();
+}
+    else if (! express && elapsed >= 90) {
         state = 4;
         cue(6);
 }
-}
-function pill(x,y,w,h,c) {
-    box(x-w*0.5+h*0.5,y-h*0.5,w-h,h,c);
-    disk(x-w*0.5+h*0.5,y,h*0.5,c);
-    disk(x+w*0.5-h*0.5,y,h*0.5,c);
 }
 function coal(x,y) {
     disk(x,y,17,ink);
@@ -943,6 +1436,11 @@ function stand(j) {
     let x = stations[j][0];
     let y = stations[j][1];
     oval(x,y+14,56,29,"#4c27387c");
+    if (j < 2 && stop_id == TERMINUS && stamps == 2 && stamp_flash <= 0) {
+        if (tune_order[note_index] == j) {
+            disk(x,y,56+3*sin(elapsed*12),"#ffda78");
+}
+}
     if (j < 2 && panic > 0) {
         let col = "#ff5357";
         if (signal_lights[j]) {
@@ -1126,6 +1624,9 @@ function hud() {
     if (state == 0) {
         label(640,56,"Last Train Standing",34,cream);
 }
+    else if (stop_id == TERMINUS) {
+        label(640,54,"The Last Ticket Inspector",26,"#95f9da");
+}
     else if (panic > 0) {
         let task = "Tunnel! Use both TOOT stations";
         if (signal_lights[0]) {
@@ -1134,25 +1635,36 @@ function hud() {
         else if (signal_lights[1]) {
             task = "Tunnel! Use the LEFT horn";
 }
-        label(640,54,task+"   "+str(1+int(panic))+"s",22,"#ffbc57");
+        label(640,54,task+"   "+str(int(panic+0.999))+"s",22,"#ffbc57");
 }
     else if (steam < 25) {
         label(640,54,"Low steam! Bring COAL to STOKE!",22,"#ffbc57");
 }
     else {
-        label(640,54,"Haunted Pass   /   "+str(max(0,90-int(elapsed)))+"s left",24,cream);
+        let end_time = 90;
+        if (express) {
+            end_time = 60*route.length;
+}
+        label(640,54,STOPS[stop_id]+"   /   "+str(max(0,end_time-int(elapsed)))+"s left",24,cream);
 }
     pill(640,674,1224,64,ink);
     label(240,681,"P1   WASD   /   E use   /   Q toss",20,colors[0]);
     label(1040,681,"P2   Arrows   /   Slash use   /   . toss",20,colors[1]);
     label(635,681,"Esc  pause    R  reset    M  sound",16,cream);
     if (state == 0) {
-        pill(640,580,938,78,ink);
-        label(640,573,"Stoke the boiler with coal. Toot the nearest horn to scare ghosts!",21,cream);
-        label(640,602,"MOVE TO START     /     Mix coal + water for overdrive",18,"#ffc954");
+        pill(640,582,970,92,ink);
+        label(640,568,"E or /   •   Midnight Express   •   3 stops and a ghost inspector",23,"#ffc954");
+        label(640,594,"MOVE TO START a quick 90-second run",19,cream);
+        label(640,616,"Stoke the boiler with coal. Toot the nearest horn to scare ghosts!",16,cream);
+}
+    else if (state == JUNCTION) {
+        junction_board();
 }
     else if (state == 1) {
-        if (crisis != 0) {
+        if (stop_id == TERMINUS) {
+            ticket_board();
+}
+        else if (crisis != 0) {
             let prompt = ["","Grab WATER, then use it on the fire!","Use on the raccoon to save the coal!","Pick up the cursed mail, then toss it!"][crisis];
             if (spread) {
                 prompt = "Two fires! Each needs a bucket of WATER";
@@ -1161,7 +1673,7 @@ function hud() {
                 prompt = "Toss that parcel!   Q  /  Period";
 }
             pill(640,606,652,45,ink);
-            label(640,613,prompt+"    "+str(1+int(deadline))+"s",21,"#ffd260");
+            label(640,613,prompt+"    "+str(int(deadline+0.999))+"s",21,"#ffd260");
 }
         else if (knocked[0] > 0 || knocked[1] > 0) {
             pill(640,606,590,45,ink);
@@ -1174,7 +1686,19 @@ function hud() {
 }
     else {
         pill(640,350,682,154,ink);
-        label(640,346,["","","Tea break","Off the rails!","Next stop, daylight!"][state],39,cream);
+        let title = ["","","Tea break","Off the rails!","Next stop, daylight!"][state];
+        if (state == 4 && express) {
+            title = "Tickets approved!";
+}
+        label(640,346,title,39,cream);
+        if (route.length > 1) {
+            let words = GOODS[route[1]];
+            if (route.length == 3) {
+                words += "   /   "+GOODS[route[2]];
+}
+            pill(640,460,436,43,ink);
+            label(640,467,words,18,"#ffca85");
+}
         if (state == 2) {
             label(640,387,"Esc to resume",22,colors[1]);
 }
@@ -1185,10 +1709,15 @@ function hud() {
 }
 function paint() {
     valley(track_time);
+    route_sky(track_time);
     if (panic > 0) {
         tunnel(track_time);
 }
     engine(track_time);
+    if (stop_id == TERMINUS) {
+        inspector(track_time,ticket_left<6,stamp_flash>0 || stamps==3);
+        crossing_guides(track_time);
+}
     for (let j=0; j<stations.length; j++) {
         stand(j);
 }
