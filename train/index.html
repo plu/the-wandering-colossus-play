@@ -14,7 +14,7 @@
 <body>
 <a href="../index.html">← Play The Wandering Colossus</a>
 <canvas width="1280" height="720" aria-label="Last Train Standing, a two-player co-op game">
-  Use WASD, E, Q and arrows, slash, period. Escape pauses. R restarts. M toggles sound.
+  Use WASD, E, Q and arrows, slash, period. Escape pauses. R restarts. M toggles sound. N toggles music.
 </canvas>
 <script>
 (() => {
@@ -56,7 +56,8 @@
     [.065,523,784], [.22,698,932], [.085,330,392,262],
     [.12,740,494,740], [.09,659,784,1047], [.105,185,110],
     [.14,523,659,784,1047,784,1047], [.17,392,330,294,196],
-    [.07,330,392,523,659,784,1047], [0.13,392,311,262,196], [0.18,1047,1397]
+    [.07,330,392,523,659,784,1047], [0.13,392,311,262,196], [0.18,1047,1397],
+    [.04,420,590,810], [.055,860,660]
   ];
   let audio, master, muted = false;
   function enableAudio() {
@@ -88,6 +89,67 @@
       tone.stop(start);
     }
   }
+  // Midnight Switchback (4/4). Bass, two plucked accompaniment pitches, then the melody.
+  const beat = 2, stepTime = 0.179;
+  const song = [
+    [38, 53, 57, 62, 0, 65, 69, 0, 72, 69, 65],
+    [38, 53, 57, 62, 0, 0, 69, 72, 74, 0, 0],
+    [43, 58, 62, 70, 0, 67, 0, 62, 65, 67, 70],
+    [45, 61, 64, 69, 0, 64, 0, 61, 0, 0, 64],
+    [38, 53, 57, 65, 69, 0, 72, 74, 0, 72, 69],
+    [46, 62, 65, 70, 0, 77, 0, 74, 70, 0, 65],
+    [45, 61, 64, 64, 0, 69, 73, 76, 0, 73, 69],
+    [38, 53, 57, 74, 0, 0, 69, 65, 0, 62, 0],
+    [41, 57, 60, 65, 0, 69, 72, 0, 77, 76, 72],
+    [36, 52, 55, 67, 0, 0, 72, 76, 79, 0, 0],
+    [43, 58, 62, 79, 0, 77, 74, 0, 70, 67, 62],
+    [45, 61, 64, 64, 0, 69, 0, 73, 0, 76, 0],
+    [46, 62, 65, 77, 74, 0, 70, 65, 0, 70, 74],
+    [43, 58, 62, 79, 0, 74, 70, 67, 0, 62, 0],
+    [45, 61, 64, 61, 64, 69, 0, 76, 73, 69, 64],
+    [38, 53, 57, 65, 0, 62, 0, 0, 0, 0, 57]
+  ];
+  const lengths = [.21, .30, .095, .072], volumes = [.038, .048, .021, .019];
+  let musicEnabled = true, focused = true, musicBus, step = 0, nextNote = 0;
+  function music_status() {
+    return muted ? "Sound off" : musicEnabled ? "Music on" : "Music off";
+  }
+  function note(voice, pitch) {
+    if (!pitch) return;
+    const tone = audio.createOscillator(), gain = audio.createGain();
+    tone.type = "triangle";
+    tone.frequency.value = 440 * 2 ** ((pitch - 69) / 12);
+    gain.gain.setValueAtTime(0, nextNote);
+    gain.gain.linearRampToValueAtTime(volumes[voice], nextNote + .006);
+    gain.gain.linearRampToValueAtTime(0, nextNote + lengths[voice]);
+    tone.connect(gain).connect(musicBus);
+    tone.start(nextNote);
+    tone.stop(nextNote + lengths[voice]);
+  }
+  function score(playing, urgent) {
+    if (!playing || !focused || muted || !musicEnabled || !master || audio.state !== "running") {
+      if (musicBus) musicBus.disconnect();
+      musicBus = null;
+      step = nextNote = 0;
+      return;
+    }
+    if (!musicBus) {
+      musicBus = audio.createGain();
+      musicBus.connect(master);
+    }
+    // Schedule just ahead to keep the pulse steady across uneven animation frames.
+    const now = audio.currentTime, width = song[0].length - 3;
+    if (nextNote < now) nextNote = now;
+    while (nextNote < now + .09) {
+      const bar = song[floor(step / width)], slot = step % width;
+      note(0, bar[slot + 3]);
+      if (slot % beat === 0) note(1, bar[0] + (slot % (2 * beat) ? 7 : 0));
+      else note(2, bar[1 + slot % 2]);
+      if (urgent) note(3, bar[2 - slot % 2] + 12);
+      step = (step + 1) % (width * song.length);
+      nextNote += stepTime * (urgent ? .82 : 1);
+    }
+  }
   const keys = [
     ["KeyA","KeyD","KeyW","KeyS","KeyE","KeyQ","Escape","KeyR"],
     ["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Slash","Period","Escape","KeyR"]
@@ -99,6 +161,8 @@
       muted = !muted;
       if (master) master.gain.value = muted ? 0 : 1;
     }
+    if (e.code === "KeyN" && !e.repeat) musicEnabled = !musicEnabled;
+    if (muted || !musicEnabled) score(false, false);
     if (!e.repeat) enableAudio();
     if (!keys.some(row => row.includes(e.code))) return;
     e.preventDefault();
@@ -106,7 +170,10 @@
     down.add(e.code);
   });
   addEventListener("keyup", e => down.delete(e.code));
+  addEventListener("focus", () => { focused = true; });
   addEventListener("blur", () => {
+    focused = false;
+    score(false, false);
     down.clear();
     presses.clear();
     game.pause();
@@ -130,7 +197,172 @@
   const tapped = (i,k) => presses.has(keys[i][k]) || (!!pads[i][k] && !previous[i][k]);
 
   const game = (() => {
-    function valley(t) {
+    let fx_time = 0.0;
+let action_time = [0.0,0.0];
+let foot_time = [0.0,0.0];
+let sparks = [];
+let flash = [0.0,0.0];
+let delta_text = ["",""];
+let edge_flash = 0.0;
+let celebrate = 0.0;
+function clear_effects() {
+    fx_time = 0.0;
+    action_time = [0.0,0.0];
+    foot_time = [0.0,0.0];
+    sparks = [];
+    flash = [0.0,0.0];
+    delta_text = ["",""];
+    edge_flash = 0.0;
+    celebrate = 0.0;
+}
+function burst(x,y,c,kind) {
+    if (sparks.length < 48) {
+        sparks.push([x,y,c,kind,0.0]);
+}
+}
+function animate_effects(dt,mode) {
+    if (mode == 2 || mode == 5) {
+        return;
+}
+    fx_time += dt;
+    if (mode == 4) {
+        celebrate += dt;
+}
+    for (let i=0; i<2; i++) {
+        action_time[i] = max(0,action_time[i]-dt);
+        foot_time[i] = max(0,foot_time[i]-dt);
+        flash[i] = max(0,flash[i]-dt);
+}
+    edge_flash = max(0,edge_flash-dt);
+    let count = sparks.length;
+    for (let j=0; j<count; j++) {
+        let n = count-j-1;
+        let b = sparks[n];
+        b[4] += dt;
+        if (b[4] >= 0.6) {
+            sparks[n] = sparks[sparks.length-1];
+            sparks.pop();
+}
+}
+}
+function meter_change(i,amount) {
+    if (abs(amount) < 0.5) {
+        return;
+}
+    flash[i] = 0.8;
+    delta_text[i] = str(int(amount-0.5));
+    if (amount > 0) {
+        delta_text[i] = "+"+str(int(amount+0.5));
+}
+    else if (i == 0) {
+        edge_flash = 0.26;
+}
+}
+function meter_pulse(x,i,value) {
+    let c = "#ff735e";
+    if (flash[i] > 0) {
+        if (delta_text[i][0] == "+") {
+            c = "#75efc3";
+}
+        let y = 110-26*(0.8-flash[i]);
+        disk(x+40,y,23,"#332637");
+        label(x+40,y+6,delta_text[i],17,c);
+}
+    else if (value < 25) {
+        disk(x-120,46,5+2*sin(fx_time*7),c);
+}
+}
+function step_puff(i,x,y,c) {
+    if (foot_time[i] <= 0) {
+        foot_time[i] = 0.135;
+        burst(x,y+21,c,0);
+}
+}
+function flash_star(x,y,r,c) {
+    line2(x-r,y,x+r,y,r*0.55,c);
+    line2(x,y-r,x,y+r,r*0.55,c);
+    disk(x,y,r*0.49,c);
+}
+function paint_bursts() {
+    for (let i=0; i<sparks.length; i++) {
+        let b = sparks[i];
+        let t = b[4]/0.6;
+        let kind = b[3];
+        if (kind == 0) {
+            if (t < 0.56) {
+                for (let k=0; k<3; k++) {
+                    disk(b[0]+(k-1)*(6+t*25),b[1]-t*(16+k*7),5-8*t,b[2]);
+}
+}
+            continue;
+}
+        let n = 11;
+        if (kind == 1) {
+            n = 6;
+}
+        for (let k=0; k<n; k++) {
+            let a = k*6.28318/n+b[0]*0.1;
+            let speed = 80+(k*37)%85;
+            let u = b[0]+cos(a)*(13+speed*t*0.48);
+            let v = b[1]+sin(a)*(14+36*t)-speed*t+110*t*t;
+            let r = (1-t)*(4+k%4);
+            let c = b[2];
+            if (k%3 == 0) {
+                c = "#fff4cc";
+}
+            if (kind == 2) {
+                oval(u,v,r*0.8,r*1.35,c);
+}
+            else if (kind == 3) {
+                line2(u,v,u+cos(a)*r*1.65,v+sin(a)*r*1.65,r,c);
+}
+            else {
+                flash_star(u,v,r,c);
+}
+}
+}
+    if (edge_flash > 0) {
+        let width = edge_flash*37;
+        box(0,0,1280,width,"#f04c43");
+        box(0,720-width,1280,width,"#f04c43");
+        box(0,0,width,720,"#f04c43");
+        box(1280-width,0,width,720,"#f04c43");
+}
+}
+function confetti() {
+    for (let i=0; i<96; i++) {
+        let age = celebrate-i*0.007;
+        if (age > 0 && age < 3.6) {
+            let x = 35+(i*137)%1210+sin(age*6+i)*39;
+            let y = -42+age*(170+i%7*29)+age*age*42;
+            let a = i+age*(5+i%5);
+            line2(x,y,x+12*cos(a),y+9*sin(a),6,["#ffc656","#51dbcf","#f85874","#fff7b2"][i%4]);
+}
+}
+}
+function flight_height(time_left) {
+    let t = clamp(time_left/0.42,0.0,1.0);
+    return t*56+158*t*(1-t);
+}
+function flight_shadow(a,c) {
+    if (a[4] > 0) {
+        oval(a[0],a[1]+6,13,5,"#381f344f");
+        for (let i=0; i<3; i++) {
+            let t = (i+1)*0.018;
+            if (a[4]+t < 0.42) {
+                disk(a[0]-a[2]*t,a[1]-a[3]*t-flight_height(a[4]+t),5-i,c);
+}
+}
+}
+}
+function exclaim(x,y,words) {
+    for (let i=0; i<8; i++) {
+        let angle = 0.7854*i;
+        label(x+cos(angle)*3,y+sin(angle)*3,words,27,"#31223b");
+}
+    label(x,y,words,27,"#ffdf78");
+}
+function valley(t) {
     box(0,0,1280,720,"#22203e");
     for (let layer=0; layer<7; layer++) {
         box(0,70+layer*31,1280,31,["#302653","#433062","#63366e","#874370","#bd5d70","#f78970","#ffb371"][layer]);
@@ -321,35 +553,70 @@ function tunnel(t) {
         box(x-5,98,10,26,"#fff9cf");
 }
 }
-function actor(i,x,y,facing,t,walking,down) {
+function actor(i,x,y,facing,t,walking,down,action,carrying) {
     let edge = "#332637";
     let ivory = "#fff7db";
     let coat = ["#ff674e","#4dd9e7"][i];
+    let age = 0.32-action;
+    let windup = max(0,1-abs(age-0.045)/0.045);
+    let reach = max(0,1-abs(age-0.12)/0.075);
+    let recoil = max(0,1-abs(age-0.19)/0.065);
+    let land = max(0,1-abs(age-0.255)/0.065);
     let stride = 0.0;
+    let swing = 0.0;
     let lift = sin(t*3+i)*1.3;
+    let lean = 0.0;
     if (walking) {
-        stride = sin(t*18)*5;
-        lift = -abs(stride)*0.7;
+        stride = sin(t*17+i);
+        swing = cos(t*17+i);
+        lift = 1-abs(swing)*4;
+        lean = 4+stride*1.5;
 }
+    lean += -4*windup+6*reach-5*recoil;
+    lift += 5*windup-4*reach+3*land;
     if (down) {
         stride = 0;
-        lift = 5;
+        swing = 0;
+        lean = 0;
+        lift = 6;
 }
-    oval(x,y+24,26,8,"#9f583955");
+    let cy = y+max(-4,lift);
+    let torso = x+lean*facing*0.45;
+    let squash = max(0,lift)*0.6;
+    oval(x,y+24,25+lift*0.6,7,"#9f583955");
     for (let j=0; j<2; j++) {
         let side = j*2-1;
-        let foot = x+side*(12+stride);
-        let base = y+22+min(0,side*stride);
+        let foot = x+side*(12+stride*6+squash);
+        let base = y+23+min(0,side*swing*9)-reach*3;
         oval(foot,base,10,7,edge);
         oval(foot,base,6,3,coat);
-        let hand = x+21*side;
-        disk(hand,y+13+stride*side,8,edge);
-        disk(hand,y+13+stride*side,5,coat);
+        let hx = torso+side*(23+swing*3);
+        let hy = cy+13+stride*side*6;
+        if (down) {
+            hx = x+side*25;
+            hy = y+21;
 }
-    let cy = y+lift;
-    oval(x,cy+6,23,20,edge);
-    oval(x,cy+6,19,16,coat);
-    oval(x,cy+9,13,11,ivory);
+        else if (carrying) {
+            hx = torso+side*(30+windup*4);
+            hy = cy-15+windup*18-reach*9+recoil*3;
+}
+        else if (side == facing) {
+            hx += facing*(13*reach-4*windup);
+            hy -= 14*reach-5*windup;
+}
+        else {
+            hx -= facing*6*reach;
+            hy += 6*reach;
+}
+        line2(torso+side*14,cy+11,hx,hy,11,edge);
+        line2(torso+side*14,cy+11,hx,hy,5,coat);
+        disk(hx,hy,8,edge);
+        disk(hx,hy,5,coat);
+}
+    oval(torso,cy+6,23+squash,20-squash,edge);
+    oval(torso,cy+6,19+squash,16-squash,coat);
+    oval(torso,cy+9,13+squash,11-squash,ivory);
+    x += lean*facing;
     let eye_y = cy+4;
     let gap = 8;
     oval(x,cy-2,28,24,edge);
@@ -359,8 +626,8 @@ function actor(i,x,y,facing,t,walking,down) {
     line2(x-12,cy+15,x+12,cy+15,6,edge);
     line2(x-11,cy+15,x+11,cy+15,3,"#ffd76a");
     if (i == 0) {
-        oval(x,cy-21,29,15,edge);
-        oval(x,cy-21,25,11,"#334772");
+        oval(x,cy-19,29,13,edge);
+        oval(x,cy-19,25,9,"#334772");
         box(x-24,cy-20,48,5,"#f8b92d");
         oval(x+facing*6,cy-13,25,6,edge);
         disk(x,cy-23,6,"#ffdf67");
@@ -382,7 +649,7 @@ function actor(i,x,y,facing,t,walking,down) {
             line2(ex-3,eye_y-3,ex+3,eye_y+3,3,edge);
             line2(ex+3,eye_y-3,ex-3,eye_y+3,3,edge);
 }
-        else if (sin(t*2.7+i) > 0.995) {
+        else if (windup > 0.65 || sin(t*2.7+i) > 0.995) {
             line2(ex-4,eye_y,ex+4,eye_y,3,edge);
 }
         else {
@@ -849,6 +1116,7 @@ let message = "";
 let notice = 0.0;
 let saved = 0;
 function reset() {
+    clear_effects();
     reset_express();
     px = [435.0,820.0];
     py = [337.0,337.0];
@@ -929,6 +1197,7 @@ function solve(words) {
 function stoke(fuel) {
     steam = min(100,steam+34+20*int(upgrade(FOUNDRY)));
     bounce = 0.65;
+    burst(stations[3][0],stations[3][1],"#ffb334",3);
     if (fuel == BOOST) {
         steam = 100;
         hull = min(100,hull+12);
@@ -936,6 +1205,7 @@ function stoke(fuel) {
         ghost = [-4.0,-4.0];
         loose = [];
         if (crisis == THIEF) {
+            burst(fx,fy,"#ffc54c",3);
             solve("Coal thief blown away!");
 }
         say("Overdrive!   +12 hull",8);
@@ -965,6 +1235,12 @@ function near_hazard(x,y,r) {
     return dist(x-fx,y-fy) < r || (spread && dist(x-1180+fx,y-700+fy) < r);
 }
 function douse(x,y) {
+    if (dist(x-fx,y-fy) < 70) {
+        burst(fx,fy,"#38aee9",2);
+}
+    else {
+        burst(1180-fx,700-fy,"#38aee9",2);
+}
     if (spread) {
         if (dist(x-fx,y-fy) < 70) {
             fx = 1180-fx;
@@ -987,6 +1263,7 @@ function interact(i) {
     let j = target(i);
     if (j == REVIVE) {
         knocked[1-i] = 0.0;
+        burst(px[1-i],py[1-i],"#65f7ae",3);
         say("Back on duty!",4);
 }
     else if (hands[i] == PARCEL) {
@@ -994,6 +1271,7 @@ function interact(i) {
 }
     else if (j == RESCUE) {
         if (crisis == THIEF) {
+            burst(fx,fy,"#ffc54c",3);
             solve("Freeloader evicted!");
 }
         else if (crisis == MAIL) {
@@ -1050,6 +1328,7 @@ function interact(i) {
 }
 }
         if (ghost[j] >= 0) {
+            burst([56+ghost[j]*13,1216-ghost[j]*22][j],337,"#72f6f6",3);
             ghost[j] = -3.0;
 }
 }
@@ -1172,10 +1451,23 @@ function move_player(i,dt) {
 }
 }
 }
+    if (walking[i]) {
+        step_puff(i,px[i],py[i],"#f7be7e9c");
+}
     if (tapped(i,4)) {
+        let previous = hands[i];
+        let station = target(i);
         interact(i);
+        if (station >= 0 || previous != hands[i]) {
+            action_time[i] = 0.32;
+}
+        if (hands[i] != EMPTY && hands[i] != previous) {
+            burst(px[i],py[i]-50,colors[i],1);
+}
 }
     else if (tapped(i,5) && hands[i] != EMPTY) {
+        action_time[i] = 0.32;
+        cue(11);
         if (dx == 0 && dy == 0) {
             dx = face[i];
 }
@@ -1230,13 +1522,16 @@ function projectiles(dt) {
         else {
             for (let i=0; i<2; i++) {
                 if (a[4] > 0 && a[4] < 0.30 && hands[i] == EMPTY && knocked[i] <= 0 && dist(px[i]-a[0],py[i]-a[1]) < 36) {
+                    action_time[i] = 0.32;
+                    burst(px[i],py[i]-46,"#52e7c2",3);
                     a[4] = -2;
                     if (valid_delivery(a,i)) {
                         stamp_ticket();
+                        burst(1130,270,"#8effc9",3);
 }
                     else {
                         hands[i] = a[5];
-                        cue(0);
+                        cue(12);
 }
 }
 }
@@ -1316,6 +1611,18 @@ function inspection(dt) {
 }
 }
 function tick(dt) {
+    let old_hp = hull;
+    let old_energy = steam;
+    let before = state;
+    animate_effects(dt,state);
+    advance(dt);
+    if (state != 0 && before != 0) {
+        meter_change(0,hull-old_hp);
+        meter_change(1,steam-old_energy);
+}
+    score(state == 1,panic > 0 || stop_id == TERMINUS || hull < 25);
+}
+function advance(dt) {
     if (tapped(0,7) || tapped(1,7)) {
         reset();
         return;
@@ -1449,7 +1756,13 @@ function stand(j) {
         disk(x,y,58+3*sin(elapsed*14),col);
 }
     if ((knocked[0] <= 0 && target(0) == j) || (knocked[1] <= 0 && target(1) == j)) {
-        disk(x,y,52,"#ffc631");
+        disk(x,y,54+2*sin(fx_time*6),"#ffd242");
+        for (let side=0; side<2; side++) {
+            if (knocked[side] <= 0 && target(side) == j) {
+                disk(x+46*(2*side-1),y,10,ink);
+                disk(x+46*(2*side-1),y,7,colors[side]);
+}
+}
 }
     disk(x,y,45,ink);
     disk(x,y,40,"#3d4c61");
@@ -1458,16 +1771,29 @@ function stand(j) {
         if (pulse[j] > 0) {
             for (let k=0; k<14; k++) {
                 let r = 60+(0.48-pulse[j])*150;
-                disk(x+cos(k*0.449)*r,y+sin(k*0.449)*r,5,"#ffad29");
+                let a = k*0.4488;
+                let tint = "#f69029";
+                if (k%2 == 0) {
+                    tint = "#ffda5a";
+}
+                line2(x+cos(a)*(r-10),y+sin(a)*(r-10),x+cos(a)*r,y+sin(a)*r,2+8*pulse[j],tint);
+}
+            x += sin(pulse[j]*48)*pulse[j]*12;
+}
+        let direction = j*2-1;
+        line2(x-23*direction,y,x+12*direction,y,18,ink);
+        line2(x-23*direction,y,x+12*direction,y,10,"#ffc54c");
+        for (let rim=0; rim<2; rim++) {
+            for (let k=0; k<12; k++) {
+                let r = 9+k*0.96-rim*4;
+                disk(x+direction*(3+k*1.35),y,r,[ink,"#ffc54c"][rim]);
 }
 }
-        disk(x,y-28,8,ink);
-        disk(x,y+14,10,ink);
-        disk(x,y-6,23,ink);
-        disk(x,y-6,19,"#ffd52e");
-        pill(x,y+8,58,14,ink);
-        pill(x,y+8,50,6,"#ffd52e");
-        disk(x-8,y-13,5,cream);
+        oval(x+direction*19,y,12,22,ink);
+        oval(x+direction*19,y,8,17,"#aa522b");
+        disk(x-direction*21,y,14,ink);
+        disk(x-direction*21,y,10,"#e65945");
+        disk(x-direction*22,y-4,4,cream);
 }
     else if (j == 2) {
         coal(x+11,y-8);
@@ -1561,13 +1887,13 @@ function item(x,y,kind) {
 function keeper(i) {
     let x = px[i];
     let y = py[i];
-    actor(i,x,y,face[i],elapsed,walking[i],knocked[i]>0);
+    actor(i,x,y,face[i],fx_time,walking[i],knocked[i]>0,action_time[i],hands[i]!=EMPTY);
     if (knocked[i] > 0) {
         pill(x,y-52,103,27,ink);
         label(x,y-46,"HELP "+str(1+int(knocked[i])),16,"#ffc465");
 }
     else if (hands[i] != EMPTY) {
-        item(x,y-56,hands[i]);
+        item(x,y-65+sin(fx_time*7+i)*2-9*sin(action_time[i]*9.817),hands[i]);
 }
     else {
         pill(x,y-49,42,23,ink);
@@ -1603,10 +1929,10 @@ function effects() {
             let y = 345+sin(j*3.9)*55;
             disk(x,y,17+12*gust,"#cbe959ac");
 }
-        label(108,235,"WHOOSH!",25,ink);
+        exclaim(108,235,"WHOOSH!");
 }
     else if (bounce > 0) {
-        label(952,150-bounce*40,"CHUFF!",30,ink);
+        exclaim(952,150-bounce*40,"CHUFF!");
 }
 }
 function hud() {
@@ -1616,6 +1942,7 @@ function hud() {
         label(x-86,53,["HULL","STEAM"][j],18,cream);
         pill(x+42,46,166,19,"#634558");
         let value = [hull,steam][j];
+        meter_pulse(x,j,value);
         if (value > 0) {
             pill(x-33+value*0.75,46,15+value*1.5,15,["#5addb3","#ffaf50"][j]);
 }
@@ -1650,7 +1977,8 @@ function hud() {
     pill(640,674,1224,64,ink);
     label(240,681,"P1   WASD   /   E use   /   Q toss",20,colors[0]);
     label(1040,681,"P2   Arrows   /   Slash use   /   . toss",20,colors[1]);
-    label(635,681,"Esc  pause    R  reset    M  sound",16,cream);
+    label(635,671,"Esc  pause     R  reset",16,cream);
+    label(635,692,"M  sound    N  music    /    "+music_status(),15,"#ffcf74");
     if (state == 0) {
         pill(640,582,970,92,ink);
         label(640,568,"E or /   •   Midnight Express   •   3 stops and a ghost inspector",23,"#ffc954");
@@ -1714,6 +2042,12 @@ function paint() {
         tunnel(track_time);
 }
     engine(track_time);
+    if (bounce > 0) {
+        for (let j=0; j<8; j++) {
+            let t = (0.65-bounce)*1.5;
+            disk(1130-t*(j*24+40),166-85*t+sin(j*3.6)*23*t,(1-t)*18+6,"#fff4cd90");
+}
+}
     if (stop_id == TERMINUS) {
         inspector(track_time,ticket_left<6,stamp_flash>0 || stamps==3);
         crossing_guides(track_time);
@@ -1735,7 +2069,8 @@ function paint() {
 }
     for (let a_index=0; a_index<loose.length; a_index++) {
         let a = loose[a_index];
-        item(a[0],a[1]-sin(a[4]*7.48)*36,a[5]);
+        flight_shadow(a,["","#ffad47","#43cffe","#fa7846","#fff4b6"][a[5]]);
+        item(a[0],a[1]-flight_height(a[4]),a[5]);
 }
     for (let i=0; i<2; i++) {
         keeper(i);
@@ -1744,6 +2079,10 @@ function paint() {
 }
 }
     effects();
+    paint_bursts();
+    if (state == 4) {
+        confetti();
+}
     hud();
 }
     const pause = () => { if (state === 1) state = 2; };
