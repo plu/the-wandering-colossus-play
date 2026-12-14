@@ -1,0 +1,1155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Wandering Colossus · v0.2</title>
+<style>
+  body { margin: 0; height: 100vh; height: 100dvh; display: grid; place-items: center; background: #19212a; overflow: hidden }
+  canvas { display: block; width: min(100vw, 177.77778vh); width: min(100vw, 177.77778dvh); height: auto }
+</style>
+</head>
+<body>
+<canvas width="1280" height="720" aria-label="The Wandering Colossus, a two-player co-op game">
+  Use WASD, E, Q and arrows, slash, period. Escape pauses. R restarts. M toggles sound. M toggles sound.
+</canvas>
+<script>
+(() => {
+  "use strict";
+  const ctx = document.querySelector("canvas").getContext("2d");
+  ctx.lineCap = "round";
+  ctx.textAlign = "center";
+  function oval(x,y,rx,ry,c) {
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.ellipse(x,y,Math.abs(rx),Math.abs(ry),0,0,Math.PI*2);
+    ctx.fill();
+  }
+  function disk(x,y,r,c) { oval(x,y,r,r,c); }
+  function box(x,y,w,h,c) {
+    ctx.fillStyle = c;
+    ctx.fillRect(x,y,w,h);
+  }
+  function line2(x,y,u,v,width,c) {
+    ctx.strokeStyle = c;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(x,y);
+    ctx.lineTo(u,v);
+    ctx.stroke();
+  }
+  function label(x,y,s,size,c) {
+    ctx.fillStyle = c;
+    ctx.font = 'bold ' + size + 'px ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", sans-serif';
+    ctx.fillText(s,x,y);
+  }
+  const {sin,cos,sqrt,abs,min,max,floor,trunc:int} = Math;
+  const str = String;
+  const randi = () => Math.floor(Math.random()*4294967296);
+  const clamp = (v,lo,hi) => min(hi,max(lo,v));
+
+  // Seconds per note, then frequencies. Keep in sync with main.gd.
+  const tunes = [
+    [.065,523,784], [.22,988,1319], [.085,330,392,262],
+    [.12,740,494,740], [.09,659,784,1047], [.105,185,110],
+    [.14,523,659,784,1047,784,1047], [.17,392,330,294,196],
+    [.07,115,91,105,86,74,63]
+  ];
+  let audio, master, muted = false;
+  function enableAudio() {
+    if (muted || !globalThis.AudioContext) return;
+    try {
+      if (!audio) {
+        audio = new AudioContext();
+        master = audio.createGain();
+        master.connect(audio.destination);
+      }
+      if (audio.state === "suspended") audio.resume().catch(()=>{});
+    } catch { /* Continue silently if the browser blocks audio. */ }
+  }
+  addEventListener("pointerdown", enableAudio);
+  function cue(id) {
+    if (muted || !master || audio.state !== "running") return;
+    const [duration,...notes] = tunes[id];
+    let start = audio.currentTime;
+    for (const hz of notes) {
+      const tone = audio.createOscillator(), gain = audio.createGain();
+      tone.type = id === 8 ? "sawtooth" : "triangle";
+      tone.frequency.value = hz;
+      gain.gain.setValueAtTime(0,start);
+      gain.gain.linearRampToValueAtTime(.12,start+.006);
+      gain.gain.linearRampToValueAtTime(0,start+duration);
+      tone.connect(gain).connect(master);
+      tone.start(start);
+      start += duration;
+      tone.stop(start);
+    }
+  }
+  const keys = [
+    ["KeyA","KeyD","KeyW","KeyS","KeyE","KeyQ","Escape","KeyR"],
+    ["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Slash","Period","Escape","KeyR"]
+  ];
+  const down = new Set(), presses = new Set();
+  addEventListener("keydown", e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.code === "KeyM" && !e.repeat) {
+      muted = !muted;
+      if (master) master.gain.value = muted ? 0 : 1;
+    }
+    if (!e.repeat) enableAudio();
+    if (!keys.some(row => row.includes(e.code))) return;
+    e.preventDefault();
+    if (!e.repeat && !down.has(e.code)) presses.add(e.code);
+    down.add(e.code);
+  });
+  addEventListener("keyup", e => down.delete(e.code));
+  addEventListener("blur", () => {
+    down.clear();
+    presses.clear();
+    game.pause();
+  });
+  let pads = [[],[]], previous = pads;
+  function pollPads() {
+    previous = pads;
+    const available = Array.from(navigator.getGamepads?.() || []).filter(Boolean);
+    pads = keys.map((_, i) => {
+      const p = available[i];
+      if (!p) return [];
+      const button = k => !!p.buttons[k]?.pressed;
+      return [
+        button(14) || p.axes[0] < -0.45, button(15) || p.axes[0] > 0.45,
+        button(12) || p.axes[1] < -0.45, button(13) || p.axes[1] > 0.45,
+        button(0), button(2), button(9), button(8)
+      ];
+    });
+  }
+  const held = (i,k) => down.has(keys[i][k]) || !!pads[i][k];
+  const tapped = (i,k) => presses.has(keys[i][k]) || (!!pads[i][k] && !previous[i][k]);
+
+  const game = (() => {
+    function sheep(t, hungry) {
+    let ink = "#392639";
+    let fleece = "#fff4d5";
+    let light = "#fffce7";
+    let shade = "#edc699";
+    let step = t * 5.2;
+    let bob = sin(step * 2) * 3;
+    oval(590, 567, 370, 45, "#263e384d");
+    for (let i=0; i<6; i++) {
+        let phase = step + i * 3.14;
+        let knee = [312, 400, 536, 624, 760, 848][i];
+        let foot = knee + sin(phase) * 24;
+        let base = 594 - abs(2.5 - i) * 12 - (abs(cos(phase)) + cos(phase)) * 14;
+        line2(knee, 465, foot, base, 43, ink);
+        line2(knee, 465, foot, base, 33, "#915956");
+        oval(foot + 4, base, 26, 16, ink);
+        oval(foot + 3, base - 4, 20, 9, "#664151");
+        oval(foot + 10, base - 7, 6, 3, "#a26a64");
+}
+    let wag = sin(step) * 11;
+    line2(226, 373, 161, 331 + wag, 43, ink);
+    line2(226, 373, 161, 331 + wag, 32, shade);
+    disk(150, 319 + wag, 45, ink);
+    disk(150, 319 + wag, 39, shade);
+    disk(149, 311 + wag, 31, light);
+    disk(169, 301 + wag, 17, light);
+    for (let layer=0; layer<3; layer++) {
+        for (let n=0; n<28; n++) {
+            let a = n * 0.22439948;
+            let x = 590 + cos(a) * 343;
+            let y = 349 + sin(a) * 185 + bob;
+            let r = 51 + 8 * sin(n * 4.1);
+            if (layer == 0) {
+                disk(x, y, r + 6, ink);
+}
+            if (layer == 1) {
+                disk(x, y, r, shade);
+}
+            if (layer == 2) {
+                disk(x, y - 10, r - 9, fleece);
+                if (sin(a) < 0) {
+                    oval(x - 6, y - r + 14, 19, 8, light);
+}
+}
+}
+}
+    oval(590, 348 + bob, 363, 199, fleece);
+    for (let j=0; j<16; j++) {
+        let angle = j * 0.392699;
+        let px = 590 + cos(angle) * 332;
+        let py = 343 + sin(angle) * 184 + bob;
+        oval(px, py, 15, 7, "#f5dfb9");
+        oval(px, py - 4, 15, 8, fleece);
+}
+    let h = 339 + bob * 2;
+    let bell = 999 + sin(step) * 8;
+    line2(965, h + 45, bell, h + 122, 34, ink);
+    line2(965, h + 45, bell, h + 122, 23, "#dc5041");
+    disk(bell, h + 154, 11, ink);
+    disk(bell, h + 131, 30, ink);
+    disk(bell, h + 131, 24, "#f8a337");
+    line2(bell - 26, h + 146, bell + 26, h + 146, 17, ink);
+    line2(bell - 26, h + 146, bell + 26, h + 146, 8, "#ffdf63");
+    oval(bell - 9, h + 123, 6, 10, "#fff59b");
+    for (let ear=0; ear<2; ear++) {
+        let ex = 963 + ear * 177;
+        let ey = h - 40 + sin(step + ear) * 5;
+        oval(ex, ey, 53, 32, ink);
+        oval(ex, ey - 2, 47, 25, "#ae7060");
+        oval(ex, ey + 3, 37, 17, "#ff9f91");
+}
+    oval(1052, h, 94, 113, ink);
+    oval(1052, h - 1, 88, 106, "#77434a");
+    oval(1057, h - 10, 81, 95, "#a06356");
+    for (let k=0; k<2; k++) {
+        let eye = 1029 + k * 65;
+        let level = h - 12 - k * 6;
+        oval(eye, level + 34, 20, 10, "#fa8977");
+        if (sin(t * 1.77) > 0.996) {
+            line2(eye - 17, level, eye + 17, level, 8, ink);
+}
+        else {
+            oval(eye, level, 34, 41, ink);
+            oval(eye, level - 1, 29, 35, "#fffdf1");
+            disk(eye + 13, level + 3, 12, ink);
+            disk(eye + 17, level - 1, 4, light);
+}
+}
+    oval(1075, h + 58, 76, 52, ink);
+    oval(1075, h + 57, 70, 46, "#e69078");
+    oval(1076, h + 49, 67, 38, "#ffbc98");
+    oval(1061, h + 40, 6, 9, ink);
+    oval(1095, h + 40, 6, 9, ink);
+    if (hungry) {
+        oval(1077, h + 74, 20, 23, ink);
+        oval(1077, h + 84, 14, 9, "#f57075");
+}
+    else {
+        oval(1077, h + 66, 27, 15, ink);
+        oval(1077, h + 60, 29, 15, "#ffbc98");
+        oval(1090, h + 82, 9, 12, "#fffdf1");
+}
+    for (let rim=0; rim<2; rim++) {
+        for (let m=0; m<5; m++) {
+            let fx = 979 + m * 34;
+            let fy = h - 74 - sin(m * 0.8) * 36;
+            if (rim == 0) {
+                disk(fx, fy, 36, ink);
+}
+            else {
+                disk(fx, fy, 31, fleece);
+                oval(fx - 6, fy - 14, 14, 9, light);
+}
+}
+}
+}
+function actor(i,x,y,facing,t,walking,down) {
+    let edge = "#332637";
+    let ivory = "#fff7db";
+    let coat = ["#ff674e","#4dd9e7"][i];
+    let stride = 0.0;
+    let lift = sin(t*3+i)*1.3;
+    if (walking) {
+        stride = sin(t*18)*5;
+        lift = -abs(stride)*0.7;
+}
+    if (down) {
+        stride = 0;
+        lift = 5;
+}
+    oval(x,y+24,26,8,"#9f583955");
+    for (let j=0; j<2; j++) {
+        let side = j*2-1;
+        let foot = x+side*(12+stride);
+        let base = y+22+min(0,side*stride);
+        oval(foot,base,10,7,edge);
+        oval(foot,base,6,3,coat);
+        let hand = x+21*side;
+        disk(hand,y+13+stride*side,8,edge);
+        disk(hand,y+13+stride*side,5,coat);
+}
+    let cy = y+lift;
+    oval(x,cy+6,23,20,edge);
+    oval(x,cy+6,19,16,coat);
+    oval(x,cy+9,13,11,ivory);
+    let eye_y = cy+4;
+    let gap = 8;
+    if (i == 0) {
+        line2(x,cy-16,x-facing*30,cy-22,7,edge);
+        oval(x,cy-17,20,13,edge);
+        oval(x,cy-17,16,10,"#708299");
+        box(x-11,cy-24,5,9,"#d4edee");
+        line2(x-22,cy-13,x+22,cy-13,7,edge);
+        oval(x,cy,28,17,edge);
+        oval(x,cy,24,13,coat);
+        gap = 13;
+        eye_y = cy-9;
+        for (let j=0; j<2; j++) {
+            let ex = x+(j*2-1)*gap;
+            disk(ex,eye_y,12,edge);
+            disk(ex,eye_y,9,ivory);
+}
+        oval(x,cy+5,10,5,edge);
+        oval(x,cy+8,6,2,"#f78a96");
+}
+    else {
+        oval(x,cy-11,32,20,edge);
+        oval(x,cy-12,28,16,"#2273a8");
+        oval(x,cy-15,26,13,coat);
+        oval(x-15,cy-15,6,5,ivory);
+        oval(x+3,cy-20,8,6,ivory);
+        disk(x+18,cy-13,4,ivory);
+        oval(x,cy-2,28,6,edge);
+        oval(x,cy,18,4,ivory);
+        oval(x,cy+13,3,3,edge);
+}
+    for (let j=0; j<2; j++) {
+        let ex = x+(j*2-1)*gap+facing*2;
+        if (down) {
+            line2(ex-3,eye_y-3,ex+3,eye_y+3,3,edge);
+            line2(ex+3,eye_y-3,ex-3,eye_y+3,3,edge);
+}
+        else if (sin(t*2.7+i) > 0.995) {
+            line2(ex-4,eye_y,ex+4,eye_y,3,edge);
+}
+        else {
+            oval(ex,eye_y,4,5,edge);
+            disk(ex+1,eye_y-2,1.5,ivory);
+}
+}
+}
+function monkey(x,y,t) {
+    let edge = "#382336";
+    let fur = "#ae563a";
+    let skin = "#ffca84";
+    let cy = y+sin(t*7)*3;
+    oval(x,y+24,26,7,"#9f583955");
+    oval(x+19,cy+14,14,12,edge);
+    oval(x+19,cy+14,11,9,fur);
+    disk(x+20,cy+14,6,edge);
+    oval(x-3,cy+12,18,17,edge);
+    oval(x-3,cy+12,14,13,fur);
+    oval(x-3,cy+15,9,9,skin);
+    for (let j=0; j<2; j++) {
+        let side = j*2-1;
+        disk(x+side*22,cy-6,12,edge);
+        disk(x+side*22,cy-6,8,skin);
+        disk(x-3+side*13,cy+19+side*sin(t*12)*3,7,edge);
+        disk(x-3+side*13,cy+19+side*sin(t*12)*3,4,skin);
+}
+    disk(x,cy-7,23,edge);
+    disk(x,cy-7,19,fur);
+    for (let j=0; j<2; j++) {
+        let side = j*2-1;
+        disk(x+side*8,cy-8,10,skin);
+        disk(x+side*8,cy-8,4,edge);
+        line2(x+side*3,cy-11,x+side*14,cy-16,4,edge);
+}
+    oval(x,cy+1,15,9,skin);
+    oval(x,cy-1,4,2,edge);
+    line2(x-6,cy+5,x+7,cy+3,3,edge);
+    box(x+2,cy+4,4,4,"#fff8df");
+}
+function egg(x,y,t,urgent) {
+    let edge = "#432438";
+    let shell = "#fff8d8";
+    let wobble = sin(t*6)*2;
+    if (urgent) {
+        wobble = sin(t*24)*6;
+        shell = "#ff9670";
+}
+    oval(x,y+24,23,7,"#9f583955");
+    oval(x,y+6,23,23,edge);
+    oval(x+wobble,y-4,20,25,edge);
+    oval(x,y+6,19,19,shell);
+    oval(x+wobble,y-4,16,21,shell);
+    disk(x+7,y+12,6,"#efab4a");
+    disk(x-10,y+8,4,"#efab4a");
+    disk(x+wobble-7,y-14,4,"#ffffff");
+    line2(x+wobble+3,y-26,x-2,y-13,4,edge);
+    line2(x-2,y-13,x+6,y-9,4,edge);
+    line2(x+6,y-9,x-3,y+1,4,edge);
+    if (urgent) {
+        line2(x-3,y+1,x+1,y+7,4,edge);
+        line2(x+1,y+7,x-7,y+17,4,edge);
+}
+}
+const EMPTY = 0;
+const APPLE = 1;
+const WATER = 2;
+const STEW = 3;
+const EGG = 4;
+const FIRE = 1;
+const THIEF = 2;
+const NEST = 3;
+const REVIVE = 6;
+const RESCUE = 7;
+const PICKUP = 8;
+let ink = "#332637";
+let cream = "#fff4cd";
+let colors = ["#ff7156","#55d9e3"];
+let stations = [[335,350],[845,350],[590,455],[590,245],[416,235],[738,450]];
+let names_list = ["RING","RING","APPLE","FEED","COOK","WATER"];
+let px = [];
+let py = [];
+let face = [];
+let hands = [];
+let walking = [];
+let knocked = [];
+let loose = [];
+let moth = [];
+let pulse = [];
+let elapsed = 0.0;
+let food = 0.0;
+let wool = 0.0;
+let state = 0;
+let panic = 0.0;
+let next_panic = 0.0;
+let bounce = 0.0;
+let pot = EMPTY;
+let crisis = 0;
+let deadline = 0.0;
+let next_crisis = 0.0;
+let deck = [];
+let fx = 0;
+let fy = 0;
+let spread = false;
+let has_spread = false;
+let rain = 0.0;
+let storm_at = 0.0;
+let gust = 0.0;
+let message = "";
+let notice = 0.0;
+let saved = 0;
+function reset() {
+    px = [470.0,710.0];
+    py = [350.0,350.0];
+    face = [1,-1];
+    hands = [EMPTY,EMPTY];
+    walking = [false,false];
+    knocked = [0.0,0.0];
+    loose = [];
+    moth = [-3.0,-7.0];
+    pulse = [0.0,0.0];
+    elapsed = 0.0;
+    food = 85.0;
+    wool = 100.0;
+    state = 0;
+    panic = 0.0;
+    next_panic = 21.0;
+    bounce = 0.0;
+    pot = EMPTY;
+    crisis = 0;
+    deadline = 0.0;
+    next_crisis = 10.0;
+    deck = [];
+    spread = false;
+    rain = 0.0;
+    storm_at = 32.0;
+    gust = 0.0;
+    notice = 0.0;
+    saved = 0;
+}
+function dist(x,y) {
+    return sqrt(x*x+y*y);
+}
+function target(i) {
+    let other = 1-i;
+    if (knocked[other] > 0 && dist(px[i]-px[other],py[i]-py[other]) < 82) {
+        return REVIVE;
+}
+    let best = 72.0;
+    let result = -1;
+    for (let j=0; j<stations.length; j++) {
+        let d = dist(px[i]-stations[j][0],py[i]-stations[j][1]);
+        if (d < best) {
+            best = d;
+            result = j;
+}
+}
+    if (crisis != 0 && near_hazard(px[i],py[i],min(best,70))) {
+        if (crisis == THIEF || (crisis == FIRE && hands[i] == WATER) || (crisis == NEST && hands[other] != EGG)) {
+            return RESCUE;
+}
+}
+    if (hands[i] == EMPTY) {
+        for (let j=0; j<loose.length; j++) {
+            let d = dist(px[i]-loose[j][0],py[i]-loose[j][1]);
+            if (d < min(best,48)) {
+                best = d;
+                result = j+PICKUP;
+}
+}
+}
+    return result;
+}
+function say(words,sound) {
+    message = words;
+    notice = 1.65;
+    cue(sound);
+}
+function solve(words) {
+    crisis = 0;
+    spread = false;
+    saved += 1;
+    say(words,4);
+}
+function feed(meal) {
+    food = min(100,food+34);
+    panic = 0.0;
+    bounce = 0.65;
+    if (meal == STEW) {
+        food = 100;
+        wool = min(100,wool+12);
+        gust = 1.25;
+        moth = [-4.0,-4.0];
+        loose = [];
+        if (crisis == THIEF) {
+            solve("Monkey blown away!");
+}
+        say("Turbo toot!   +12 wool",8);
+}
+    else {
+        cue(2);
+}
+}
+function cook(i) {
+    if (hands[i] == APPLE || hands[i] == WATER) {
+        if (pot == EMPTY) {
+            pot = hands[i];
+            hands[i] = EMPTY;
+            say(["","Add water to the pot!","Add an apple to the pot!"][pot],0);
+            return;
+}
+        if (hands[i] != pot) {
+            hands[i] = STEW;
+            pot = EMPTY;
+            say("Stew ready! Take it to FEED",4);
+            return;
+}
+}
+    say(["Pot needs apple + water","Pot needs water","Pot needs apple"][pot],0);
+}
+function near_hazard(x,y,r) {
+    return dist(x-fx,y-fy) < r || (spread && dist(x-1180+fx,y-700+fy) < r);
+}
+function douse(x,y) {
+    if (spread) {
+        if (dist(x-fx,y-fy) < 70) {
+            fx = 1180-fx;
+            fy = 700-fy;
+}
+        spread = false;
+        say("One more fire!",0);
+}
+    else {
+        solve("Soggy sheep saved!");
+}
+}
+function drop_item(i) {
+    if (hands[i] != EMPTY && hands[i] != EGG) {
+        loose.push([px[i],py[i],0.0,0.0,0.0,hands[i]]);
+        hands[i] = EMPTY;
+}
+}
+function interact(i) {
+    let j = target(i);
+    if (j == REVIVE) {
+        knocked[1-i] = 0.0;
+        say("Back on duty!",4);
+}
+    else if (hands[i] == EGG) {
+        say("Toss the egg!",3);
+}
+    else if (j == RESCUE) {
+        if (crisis == THIEF) {
+            solve("Banana bandit evicted!");
+}
+        else if (crisis == NEST) {
+            drop_item(i);
+            hands[i] = EGG;
+            cue(0);
+}
+        else {
+            hands[i] = EMPTY;
+            douse(px[i],py[i]);
+}
+}
+    else if (j >= PICKUP) {
+        hands[i] = loose[j-PICKUP][5];
+        loose[j-PICKUP] = loose[loose.length-1];
+        loose.pop();
+        cue(0);
+}
+    else if (j == 2 || j == 5) {
+        if (hands[i] == STEW) {
+            say("Take stew to FEED!",0);
+}
+        else {
+            hands[i] = APPLE;
+            if (j == 5) {
+                hands[i] = WATER;
+}
+            cue(0);
+}
+}
+    else if (j == 3 && (hands[i] == APPLE || hands[i] == STEW)) {
+        feed(hands[i]);
+        hands[i] = EMPTY;
+}
+    else if (j == 4) {
+        cook(i);
+}
+    else if (j == 0 || j == 1) {
+        pulse[j] = 0.48;
+        cue(1);
+        if (moth[j] >= 0) {
+            moth[j] = -3.0;
+}
+}
+    else {
+        drop_item(i);
+}
+}
+function encounter() {
+    if (deck.length == 0) {
+        deck = [FIRE,THIEF,NEST];
+}
+    let slot = randi()%deck.length;
+    crisis = deck[slot];
+    deck[slot] = deck[deck.length-1];
+    deck.pop();
+    next_crisis += 14.0;
+    deadline = 10.0;
+    has_spread = false;
+    fx = 738;
+    fy = 250;
+    if (randi()%2 == 0) {
+        fx = 442;
+        fy = 450;
+}
+    if (crisis != FIRE) {
+        fx = 590;
+        fy = 350;
+}
+    cue(3);
+}
+function hazards(dt) {
+    gust = max(0,gust-dt);
+    rain = max(0,rain-dt);
+    notice = max(0,notice-dt);
+    if (elapsed >= storm_at) {
+        storm_at += 32.0;
+        rain = 6.0;
+        say("Downpour! Moths fly slower",3);
+}
+    if (elapsed >= next_crisis) {
+        encounter();
+}
+    if (crisis == 0) {
+        return;
+}
+    deadline -= dt;
+    if (crisis == FIRE && deadline < 5 && ! has_spread) {
+        spread = true;
+        has_spread = true;
+}
+    if (deadline > 0) {
+        return;
+}
+    if (crisis == FIRE) {
+        wool -= 12;
+        if (spread) {
+            wool -= 8;
+}
+        rain = 5.0;
+        say("Rain at last! Wool scorched",5);
+}
+    else if (crisis == THIEF) {
+        food = max(0,food-32);
+        say("Monkey stole Bert's lunch!",5);
+}
+    else {
+        let victim = 0;
+        if (hands[1] == EGG || (hands[0] != EGG && dist(px[1]-fx,py[1]-fy) < dist(px[0]-fx,py[0]-fy))) {
+            victim = 1;
+}
+        drop_item(victim);
+        hands[victim] = EMPTY;
+        knocked[victim] = 9.0;
+        wool -= 10;
+        say("Eggsplosion! Help P"+str(victim+1),5);
+}
+    crisis = 0;
+    spread = false;
+}
+function move_player(i,dt) {
+    walking[i] = false;
+    if (knocked[i] > 0) {
+        knocked[i] = max(0,knocked[i]-dt);
+        return;
+}
+    let dx = int(held(i,1))-int(held(i,0));
+    let dy = int(held(i,3))-int(held(i,2));
+    if (dx != 0) {
+        face[i] = dx;
+}
+    walking[i] = dx != 0 || dy != 0;
+    let speed = 245*dt/max(1,dist(dx,dy));
+    px[i] += dx*speed;
+    py[i] += dy*speed;
+    let edge = max(1,dist((px[i]-590)/333.0,(py[i]-350)/171.0));
+    px[i] = 590+(px[i]-590)/edge;
+    py[i] = 350+(py[i]-350)/edge;
+    if (tapped(i,4)) {
+        interact(i);
+}
+    else if (tapped(i,5) && hands[i] != EMPTY) {
+        if (dx == 0 && dy == 0) {
+            dx = face[i];
+}
+        if (hands[i] == EGG) {
+            solve("Eggspress delivery!");
+}
+        loose.push([px[i],py[i],dx*540,dy*540,0.42,hands[i]]);
+        hands[i] = EMPTY;
+}
+}
+function projectiles(dt) {
+    for (let j=0; j<loose.length; j++) {
+        let a = loose[j];
+        if (a[4] <= 0) {
+            continue;
+}
+        a[4] -= dt;
+        a[0] += a[2]*dt;
+        a[1] += a[3]*dt;
+        if (a[5] == EGG) {
+            if (a[4] <= 0) {
+                a[4] = -2;
+}
+            continue;
+}
+        if ((a[5] == APPLE || a[5] == STEW) && dist(a[0]-590,a[1]-245) < 46) {
+            a[4] = -2;
+            feed(a[5]);
+            if (a[5] == STEW) {
+                return;
+}
+}
+        else if (a[5] == WATER && crisis == FIRE && near_hazard(a[0],a[1],53)) {
+            a[4] = -2;
+            douse(a[0],a[1]);
+}
+        else if (dist((a[0]-590)/338.0,(a[1]-350)/174.0) >= 1) {
+            a[4] = 0;
+}
+        else {
+            for (let i=0; i<2; i++) {
+                if (a[4] > 0 && a[4] < 0.30 && hands[i] == EMPTY && knocked[i] <= 0 && dist(px[i]-a[0],py[i]-a[1]) < 36) {
+                    hands[i] = a[5];
+                    a[4] = -2;
+                    cue(0);
+}
+}
+}
+}
+    let count = loose.length;
+    for (let j=0; j<count; j++) {
+        let n = count-1-j;
+        if (loose[n][4] == -2) {
+            loose[n] = loose[loose.length-1];
+            loose.pop();
+}
+}
+}
+function tick(dt) {
+    if (tapped(0,7) || tapped(1,7)) {
+        reset();
+        return;
+}
+    if (state == 0) {
+        for (let i=0; i<2; i++) {
+            for (let k=0; k<6; k++) {
+                if (held(i,k) || tapped(i,k)) {
+                    state = 1;
+}
+}
+}
+        return;
+}
+    if (tapped(0,6) || tapped(1,6)) {
+        if (state == 2) {
+            state = 1;
+}
+        else if (state == 1) {
+            state = 2;
+}
+        return;
+}
+    if (state != 1) {
+        return;
+}
+    elapsed += dt;
+    bounce = max(0,bounce-dt);
+    hazards(dt);
+    if (elapsed >= next_panic) {
+        panic = 8.0;
+        next_panic += 29.0;
+}
+    if (panic > 0) {
+        panic -= dt;
+        if (panic <= 0) {
+            wool -= 22;
+            say("Hiccupquake!   -22 wool",5);
+}
+}
+    food = max(0,food-dt*2.7);
+    if (food <= 0) {
+        wool -= dt*6;
+}
+    for (let i=0; i<2; i++) {
+        pulse[i] = max(0,pulse[i]-dt);
+        let pace = 1+elapsed/140.0;
+        if (rain > 0) {
+            pace *= 0.5;
+}
+        moth[i] += dt*pace;
+        if (moth[i] >= 9) {
+            wool -= 14;
+            moth[i] = -2.0;
+            say("Moth bite!   -14 wool",5);
+}
+        move_player(i,dt);
+}
+    projectiles(dt);
+    if (wool <= 0) {
+        state = 3;
+        cue(7);
+}
+    else if (elapsed >= 90) {
+        state = 4;
+        cue(6);
+}
+}
+function pill(x,y,w,h,c) {
+    box(x-w*0.5+h*0.5,y-h*0.5,w-h,h,c);
+    disk(x-w*0.5+h*0.5,y,h*0.5,c);
+    disk(x+w*0.5-h*0.5,y,h*0.5,c);
+}
+function forest() {
+    box(0,0,1280,720,"#ffdda0");
+    for (let layer=0; layer<3; layer++) {
+        for (let j=0; j<15; j++) {
+            let x = int(j*106+5900-elapsed*(8+layer*11))%1590-150;
+            let y = 124+layer*69+sin(j*3.9)*55;
+            let leaf = ["#bec77f","#70ac80","#357e70"][layer];
+            oval(x,y,103,116,leaf);
+            box(x-80,y,160,320,leaf);
+            if (layer == 2) {
+                line2(x,y,x,450,13,"#285961");
+                line2(x,y+88,x+40,y+39,8,"#285961");
+                line2(x,y+55,x-31,y+23,6,"#285961");
+}
+}
+}
+    box(0,420,1280,300,"#9abb59");
+    for (let j=0; j<18; j++) {
+        let x = int(j*89+5700-elapsed*49)%1602-140;
+        oval(x,422,92,42+sin(j*8)*14,"#518e56");
+}
+    box(0,510,1280,123,"#eab576");
+    for (let j=0; j<75; j++) {
+        let x = int(j*83+8400-elapsed*72)%1517-90;
+        let y = 457+(j*67)%260;
+        if (y > 510 && y < 632) {
+            oval(x,y,12,4,"#d59661");
+}
+        else {
+            line2(x,y,x-5,y-10,4,"#53864f");
+            line2(x,y,x+7,y-7,4,"#53864f");
+            if (j%3 == 0) {
+                disk(x,y-11,6,"#fff39b");
+}
+}
+}
+}
+function apple(x,y) {
+    line2(x,y,x+2,y-21,5,ink);
+    oval(x+8,y-16,9,5,"#589542");
+    disk(x,y,16,ink);
+    disk(x,y,13,"#ef4946");
+    disk(x-5,y-5,4,"#ffe2aa");
+}
+function stand(j) {
+    let x = stations[j][0];
+    let y = stations[j][1];
+    oval(x,y+14,56,29,"#dba77d");
+    if ((knocked[0] <= 0 && target(0) == j) || (knocked[1] <= 0 && target(1) == j)) {
+        disk(x,y,52,"#ffc631");
+}
+    disk(x,y,45,ink);
+    disk(x,y,40,"#ab6345");
+    disk(x,y-5,37,"#f1ae63");
+    if (j < 2) {
+        if (pulse[j] > 0) {
+            for (let k=0; k<14; k++) {
+                let r = 60+(0.48-pulse[j])*150;
+                disk(x+cos(k*0.449)*r,y+sin(k*0.449)*r,5,"#ffad29");
+}
+}
+        disk(x,y-28,8,ink);
+        disk(x,y+14,10,ink);
+        disk(x,y-6,23,ink);
+        disk(x,y-6,19,"#ffd52e");
+        pill(x,y+8,58,14,ink);
+        pill(x,y+8,50,6,"#ffd52e");
+        disk(x-8,y-13,5,cream);
+}
+    else if (j == 2) {
+        apple(x+11,y-8);
+        apple(x-11,y-6);
+        apple(x,y-24);
+        box(x-30,y,60,21,ink);
+        box(x-26,y+4,52,13,"#bb6841");
+}
+    else if (j == 4) {
+        oval(x,y+1,28,21,ink);
+        line2(x-32,y-9,x+32,y-9,7,ink);
+        oval(x,y-9,22,6,"#ff8b38");
+        if (pot != EMPTY) {
+            item(x,y-21,pot);
+}
+        else {
+            for (let k=0; k<3; k++) {
+                disk(x-12+12*k,y-22+sin(elapsed*5+k)*4,4,cream);
+}
+}
+}
+    else if (j == 5) {
+        bucket(x,y);
+}
+    else {
+        oval(x,y+4,31,20,ink);
+        oval(x,y,29,18,"#62d1cc");
+        oval(x,y-5,27,12,ink);
+        oval(x,y-3,22,8,"#965134");
+}
+    pill(x,y+40,82,25,ink);
+    label(x,y+46,names_list[j],15,cream);
+}
+function pest(i) {
+    let x = 56+moth[i]*26;
+    if (i == 1) {
+        x = 1224-moth[i]*35;
+}
+    let y = 347+sin(elapsed*5+i)*20;
+    for (let k=0; k<2; k++) {
+        let u = x-26+52*k;
+        oval(u,y-7,23,27+sin(elapsed*21)*9,ink);
+        oval(u,y-7,19,23+sin(elapsed*21)*9,"#d798eb");
+        disk(u,y-7,8,"#9b4da1");
+}
+    oval(x,y,20,29,ink);
+    for (let k=0; k<2; k++) {
+        disk(x-8+k*16,y-7,8,cream);
+        disk(x-6+k*12,y-6,4,ink);
+}
+    pill(x,y-57,96,26,ink);
+    label(x,y-51,"RING! "+str(1+int((9-moth[i])/(1+elapsed/140.0))),15,"#ffcb59");
+}
+function bucket(x,y) {
+    oval(x,y-5,16,19,ink);
+    oval(x,y-6,12,15,"#ffeecc");
+    box(x-17,y-5,34,22,ink);
+    box(x-13,y-4,26,17,"#478ccc");
+    oval(x,y-5,20,8,ink);
+    oval(x,y-5,16,5,"#79efff");
+    disk(x+6,y-6,3,cream);
+}
+function item(x,y,kind) {
+    if (kind == APPLE) {
+        apple(x,y);
+}
+    else if (kind == WATER) {
+        bucket(x,y);
+}
+    else if (kind == STEW) {
+        oval(x,y,22,15,ink);
+        oval(x,y,18,11,"#ef6e45");
+        oval(x,y-6,19,9,ink);
+        oval(x,y-6,15,5,"#ffd058");
+        for (let i=0; i<3; i++) {
+            disk(x-8+i*8,y-18+sin(elapsed*6+i)*3,3,cream);
+}
+}
+    else if (kind == EGG) {
+        egg(x,y,elapsed,deadline<3);
+}
+}
+function keeper(i) {
+    let x = px[i];
+    let y = py[i];
+    actor(i,x,y,face[i],elapsed,walking[i],knocked[i]>0);
+    if (knocked[i] > 0) {
+        pill(x,y-52,103,27,ink);
+        label(x,y-46,"HELP "+str(1+int(knocked[i])),16,"#ffc465");
+}
+    else if (hands[i] != EMPTY) {
+        item(x,y-56,hands[i]);
+}
+    else {
+        pill(x,y-49,42,23,ink);
+        label(x,y-43,"P"+str(i+1),15,colors[i]);
+}
+}
+function flames(x,y) {
+    oval(x,y+23,37,11,"#be654a");
+    for (let i=0; i<3; i++) {
+        let h = 23+sin(elapsed*13+i*5)*7;
+        let u = x+i*19-19;
+        oval(u,y+15-h,17,h+3,ink);
+        oval(u,y+15-h,14,h,"#fa4a32");
+        oval(u,y+18-h*0.6,10,h*0.65,"#ffcf42");
+}
+    for (let i=0; i<4; i++) {
+        let s = int(95*elapsed+17*i)%68;
+        disk(x+sin(i*4+s*0.1)*25,y-24-s,5-s*0.06,"#ff9b27");
+}
+}
+function effects() {
+    if (rain > 0) {
+        box(0,0,1280,720,"#41428925");
+        for (let j=0; j<82; j++) {
+            let x = int(9700+j*367-elapsed*95)%1300;
+            let y = int(j*101+elapsed*463)%740;
+            line2(x,y,x-5,y+20,3,"#b1e6ff");
+}
+}
+    if (gust > 0) {
+        for (let j=0; j<10; j++) {
+            let x = 170-(1.25-gust)*148+j*6;
+            let y = 345+sin(j*3.9)*55;
+            disk(x,y,17+12*gust,"#cbe959ac");
+}
+        label(108,235,"PFRRRT!",25,ink);
+}
+    else if (bounce > 0) {
+        label(1080,180-bounce*40,"BUUURP!",30,ink);
+}
+}
+function hud() {
+    for (let j=0; j<2; j++) {
+        let x = 166+j*948;
+        pill(x,46,282,57,ink);
+        label(x-86,53,["WOOL","FOOD"][j],18,cream);
+        pill(x+42,46,166,19,"#634558");
+        let value = [wool,food][j];
+        if (value > 0) {
+            pill(x-33+value*0.75,46,15+value*1.5,15,["#5addb3","#ffaf50"][j]);
+}
+}
+    pill(640,46,576,60,ink);
+    if (state == 0) {
+        label(640,56,"The Wandering Colossus",34,cream);
+}
+    else if (panic > 0) {
+        label(640,54,"HICCUPQUAKE! Feed Bert in "+str(int(panic)+1)+"s",23,"#ffbc57");
+}
+    else if (food < 25) {
+        label(640,54,"Bert is eating his own wool! Feed him!",22,"#ffbc57");
+}
+    else {
+        label(640,54,"Inconvenient Forest   /   "+str(max(0,90-int(elapsed)))+"s left",24,cream);
+}
+    pill(640,674,1224,64,ink);
+    label(240,681,"P1   WASD   /   E use   /   Q toss",20,colors[0]);
+    label(1040,681,"P2   Arrows   /   Slash use   /   . toss",20,colors[1]);
+    label(635,681,"Esc  pause    R  reset    M  sound",16,cream);
+    if (state == 0) {
+        pill(640,580,938,78,ink);
+        label(640,573,"Feed Bert apples. Ring each bell when a moth appears. Survive 90 seconds!",21,cream);
+        label(640,602,"MOVE TO START     /     Cook apple + water for a turbo toot",18,"#ffc954");
+}
+    else if (state == 1) {
+        if (crisis != 0) {
+            let prompt = ["","Grab WATER, then use it on the fire!","Use on the monkey to save lunch!","Pick up the egg, then toss it!"][crisis];
+            if (spread) {
+                prompt = "Two fires! Each needs a bucket of WATER";
+}
+            if (hands[0] == EGG || hands[1] == EGG) {
+                prompt = "Toss that egg!   Q  /  Period";
+}
+            pill(640,606,652,45,ink);
+            label(640,613,prompt+"    "+str(1+int(deadline))+"s",21,"#ffd260");
+}
+        else if (knocked[0] > 0 || knocked[1] > 0) {
+            pill(640,606,590,45,ink);
+            label(640,613,"Use next to your partner to wake them up!",21,"#ffd260");
+}
+        if (notice > 0) {
+            pill(640,102,390,36,ink);
+            label(640,109,message,19,cream);
+}
+}
+    else {
+        pill(640,350,682,154,ink);
+        label(640,346,["","","Tea break","Bert has gone bald!","Migration accomplished!"][state],39,cream);
+        if (state == 2) {
+            label(640,387,"Esc to resume",22,colors[1]);
+}
+        else {
+            label(640,387,str(saved)+" rescues   /   R to play again",22,colors[1]);
+}
+}
+}
+function paint() {
+    forest();
+    sheep(elapsed,food<30 || panic>0 || crisis==FIRE);
+    for (let j=0; j<stations.length; j++) {
+        stand(j);
+}
+    if (crisis == FIRE) {
+        flames(fx,fy);
+        if (spread) {
+            flames(1180-fx,700-fy);
+}
+}
+    else if (crisis == THIEF) {
+        monkey(fx,fy,elapsed);
+}
+    else if (crisis == NEST && hands[0] != EGG && hands[1] != EGG) {
+        egg(fx,fy,elapsed,deadline<3);
+}
+    for (let a_index=0; a_index<loose.length; a_index++) {
+        let a = loose[a_index];
+        item(a[0],a[1]-sin(a[4]*7.48)*36,a[5]);
+}
+    for (let i=0; i<2; i++) {
+        keeper(i);
+        if (moth[i] >= 0) {
+            pest(i);
+}
+}
+    effects();
+    hud();
+}
+    const pause = () => { if (state === 1) state = 2; };
+    return {reset, tick, paint, pause};
+  })();
+  game.reset();
+  let last = performance.now();
+  function frame(now) {
+    pollPads();
+    game.tick(clamp((now-last)/1000,0,0.05));
+    last = now;
+    presses.clear();
+    ctx.clearRect(0,0,1280,720);
+    game.paint();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
