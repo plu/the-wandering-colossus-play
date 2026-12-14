@@ -3,15 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Wandering Colossus · v0.2</title>
+<title>The Wandering Colossus · v0.3</title>
 <style>
-  body { margin: 0; height: 100vh; height: 100dvh; display: grid; place-items: center; background: #19212a; overflow: hidden }
-  canvas { display: block; width: min(100vw, 177.77778vh); width: min(100vw, 177.77778dvh); height: auto }
+  body { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; justify-content: center; align-items: center; background: #19212a; overflow: hidden }
+  canvas { display: block; width: min(100vw, calc((100vh - 38px)*16/9)); width: min(100vw, calc((100dvh - 38px)*16/9)); height: auto }
+  nav { display:flex; align-items:center; gap:20px; font: bold 15px system-ui; height:38px; color:#ffd266 }
+  a { color:#7ee0e8; text-underline-offset:3px }
 </style>
 </head>
 <body>
+<nav><span>Wandering Colossus</span><a href="train/index.html">Play Last Train Standing →</a></nav>
 <canvas width="1280" height="720" aria-label="The Wandering Colossus, a two-player co-op game">
-  Use WASD, E, Q and arrows, slash, period. Escape pauses. R restarts. M toggles sound. M toggles sound.
+  Use WASD, E, Q and arrows, slash, period. Escape pauses. R restarts. M toggles sound.
 </canvas>
 <script>
 (() => {
@@ -53,7 +56,7 @@
     [.065,523,784], [.22,988,1319], [.085,330,392,262],
     [.12,740,494,740], [.09,659,784,1047], [.105,185,110],
     [.14,523,659,784,1047,784,1047], [.17,392,330,294,196],
-    [.07,115,91,105,86,74,63]
+    [.07,115,91,105,86,74,63], [.09,391,440,415,370]
   ];
   let audio, master, muted = false;
   function enableAudio() {
@@ -74,7 +77,7 @@
     let start = audio.currentTime;
     for (const hz of notes) {
       const tone = audio.createOscillator(), gain = audio.createGain();
-      tone.type = id === 8 ? "sawtooth" : "triangle";
+      tone.type = id >= 8 ? "sawtooth" : "triangle";
       tone.frequency.value = hz;
       gain.gain.setValueAtTime(0,start);
       gain.gain.linearRampToValueAtTime(.12,start+.006);
@@ -374,6 +377,281 @@ function egg(x,y,t,urgent) {
         line2(x+1,y+7,x-7,y+17,4,edge);
 }
 }
+function plume(x,y,u,v,r,c) {
+    line2(x,y,u,v,2*r,c);
+    disk(x,y,r,c);
+    disk(u,v,r,c);
+}
+function goose(t, anger, stunned) {
+    let edge = "#332537";
+    let white = "#fffdf1";
+    let shade = "#b5c8df";
+    let orange = "#ff9027";
+    let flap = sin(t*9);
+    let bob = sin(t*4.5)*7;
+    let x = 151+anger*9+sin(t*33)*anger*3;
+    let y = 212+bob+sin(t*9)*5;
+    let gape = 22+anger*14+sin(t*12)*10;
+    if (stunned) {
+        flap = -1;
+        x = 124+sin(t*12)*8;
+        y = 241+bob;
+        gape = 2;
+}
+    let base = 390+bob;
+    for (let i=0; i<2; i++) {
+        let leg = 98+i*51;
+        let foot = base+67+flap*(i*2-1)*11;
+        plume(leg,base+32,leg-9,foot,10,edge);
+        plume(leg,base+32,leg-9,foot,5,orange);
+        for (let rim=0; rim<2; rim++) {
+            for (let toe=0; toe<3; toe++) {
+                let color = edge;
+                if (rim == 1) {
+                    color = orange;
+}
+                plume(leg-9,foot,leg+3+toe*11,foot+13-toe*7,11-rim*4,color);
+}
+}
+}
+    for (let rim=0; rim<2; rim++) {
+        let color = edge;
+        if (rim == 1) {
+            color = shade;
+}
+        for (let i=0; i<3; i++) {
+            plume(149,base-3,200+i*15,base-72+i*22-flap*38,18-5*rim,color);
+}
+}
+    oval(118,base,87,64,edge);
+    oval(118,base,81,58,shade);
+    oval(130,base-6,68,51,white);
+    for (let rim=0; rim<2; rim++) {
+        let color = edge;
+        if (rim == 1) {
+            color = white;
+}
+        plume(136,base-21,117,base-77,35-rim*6,color);
+        plume(117,base-77,x-5,y+20,35-rim*6,color);
+}
+    for (let rim=0; rim<2; rim++) {
+        let color = edge;
+        if (rim == 1) {
+            color = white;
+}
+        for (let i=0; i<4; i++) {
+            plume(98,base,35+i*6,base-88+i*29-flap*43,20-rim*5,color);
+}
+        oval(79,base-4,46-rim*5,39-rim*5,color);
+}
+    for (let i=0; i<3; i++) {
+        plume(56+i*16,base-9+i*6,65+i*16,base-2+i*6,4,shade);
+}
+    plume(101,base-80,55,base-100+flap*10,13,edge);
+    plume(101,base-80,55,base-100+flap*10,8,"#dc3444");
+    plume(89,base-77,149,base-87,17,edge);
+    plume(89,base-77,149,base-87,11,"#ef3d43");
+    for (let i=0; i<3; i++) {
+        disk(100+i*20,base-79-i*3,4,"#fff5b4");
+}
+    for (let rim=0; rim<2; rim++) {
+        let color = edge;
+        if (rim == 1) {
+            color = white;
+}
+        for (let i=0; i<3; i++) {
+            plume(x-18,y-25,x-63+i*17,y-38-i*9+sin(t*12+i)*4,12-rim*5,color);
+}
+        oval(x,y,62-rim*6,56-rim*6,color);
+}
+    oval(x-26,y+20,16,8,"#ff9781");
+    for (let i=0; i<2; i++) {
+        let ex = x-14+i*46;
+        let ey = y-11;
+        oval(ex,ey,24,26,edge);
+        oval(ex,ey,19,21,"#fff5c3");
+        if (stunned) {
+            line2(ex-9,ey-9,ex+9,ey+9,6,edge);
+            line2(ex-9,ey+9,ex+9,ey-9,6,edge);
+}
+        else {
+            disk(ex+9,ey+4,10,edge);
+            disk(ex+12,ey,3,white);
+            plume(ex-20,ey-17+i*17,ex+17,ey-i*17,6,edge);
+}
+}
+    let tip = x+79;
+    oval(x+43,y+23+gape*0.45,39,14+gape*0.7,edge);
+    plume(x+25,y+27,tip-6,y+23+gape,14,edge);
+    plume(x+25,y+27,tip-6,y+23+gape,8,"#f77828");
+    if (gape > 10) {
+        oval(x+49,y+26+gape*0.54,17,7,"#ff6e84");
+}
+    plume(x+23,y+17,tip,y+18,18,edge);
+    plume(x+23,y+17,tip,y+18,12,orange);
+    oval(x+42,y+12,6,4,edge);
+    oval(tip-7,y+13,11,3,"#ffe384");
+    if (stunned) {
+        for (let i=0; i<3; i++) {
+            let a = t*6+i*2.094;
+            let sx = x+72*sin(a);
+            let sy = y-83+11*cos(a);
+            disk(sx,sy,12,edge);
+            plume(sx-8,sy,sx+8,sy,3,"#ffe53e");
+            plume(sx,sy-8,sx,sy+8,3,"#ffe53e");
+}
+}
+}
+const CAMP = 5;
+const BOOTS = 0;
+const PIE = 1;
+const FLEECE = 2;
+const BELLS = 3;
+const MINT = 4;
+const TEA = 5;
+const DRIZZLE = 6;
+const PATCH = 7;
+const HONEY = 8;
+const EARPLUGS = 9;
+const PERKS = ["Rocket slippers","Apple pie","Extra fleece","Echo bells","After-dinner mint","Magic tea","Pocket drizzle","Patch kit","Sticky honey","Goose plugs"];
+const DETAILS = ["Run 30% faster","Apples give 20 more food","Moth bites cost half as much","One ring clears both moths","Bert gets hungry 30% slower","Each meal repairs 6 wool","Fires never spread","Restore 40 wool right now","Moths fly 25% slower","Extra time for every honk"];
+const TRAIL = ["Inconvenient Forest","Syrup Hollow","Firefly Fen","Goose Crossing"];
+const DEMANDS = ["Ring both bells within 2 seconds","Feed Bert an apple or stew","Ring both bells within 2 seconds","Cook apple + water, then feed Bert stew"];
+const LIMITS = [12.0,10.0,8.0,18.0];
+let ink = "#332637";
+let cream = "#fff4cd";
+let adventure = false;
+let leg_index = 0;
+let offers = [];
+let perks = [];
+let pool = [];
+let selected = 0;
+let honk = 0;
+let honk_time = 0.0;
+let bell_time = [0.0,0.0];
+let stunned_for = 0.0;
+function clear_trail() {
+    adventure = false;
+    leg_index = 0;
+    selected = 0;
+    offers = [];
+    perks = [];
+    pool = [];
+    for (let i=0; i<PERKS.length; i++) {
+        pool.push(i);
+        perks.push(false);
+}
+    honk = 0;
+    honk_time = 0.0;
+    bell_time = [0.0,0.0];
+    stunned_for = 0.0;
+}
+function offer_pair() {
+    if (leg_index == 2) {
+        let eligible = [];
+        for (let i=0; i<pool.length; i++) {
+            let id = pool[i];
+            if (id != BELLS && id != FLEECE && id != DRIZZLE && id != HONEY) {
+                eligible.push(id);
+}
+}
+        pool = eligible;
+}
+    offers = [];
+    selected = 0;
+    for (let i=0; i<2; i++) {
+        let slot = randi()%pool.length;
+        offers.push(pool[slot]);
+        pool[slot] = pool[pool.length-1];
+        pool.pop();
+}
+}
+function honk_limit() {
+    let limit = LIMITS[min(3,honk)];
+    if (perks[EARPLUGS]) {
+        limit += 5.0;
+}
+    return limit;
+}
+function begin_honk() {
+    honk_time = honk_limit();
+    bell_time = [0.0,0.0];
+    cue(9);
+}
+function upgrade_names() {
+    let words = "";
+    for (let i=0; i<perks.length; i++) {
+        if (perks[i]) {
+            if (words != "") {
+                words += "   /   ";
+}
+            words += PERKS[i];
+}
+}
+    return words;
+}
+function pill(x,y,w,h,c) {
+    box(x-w*0.5+h*0.5,y-h*0.5,w-h,h,c);
+    disk(x-w*0.5+h*0.5,y,h*0.5,c);
+    disk(x+w*0.5-h*0.5,y,h*0.5,c);
+}
+function camp_map() {
+    box(0,0,1280,720,"#20182cba");
+    pill(640,350,1050,478,ink);
+    label(640,173,"Roadside rummage",36,cream);
+    line2(325,231,955,231,5,"#866474");
+    for (let j=0; j<4; j++) {
+        let x = 325+j*210;
+        let c = "#ba93a0";
+        if (j <= leg_index) {
+            c = "#56d2b0";
+}
+        else if (j == leg_index+1) {
+            c = "#ffca58";
+}
+        disk(x,231,21,c);
+        label(x,238,str(j+1),19,ink);
+        label(x,278,TRAIL[j],17,c);
+}
+    label(640,325,"Pick one upgrade for both caretakers",21,cream);
+    for (let i=0; i<2; i++) {
+        let x = 426+i*428;
+        let paper = "#cba89b";
+        if (selected == i) {
+            paper = "#ffd266";
+}
+        pill(x,409,405,118,paper);
+        label(x,403,PERKS[offers[i]],24,ink);
+        label(x,438,DETAILS[offers[i]],18,ink);
+}
+    label(640,517,"Left / Right to choose     •     Use to continue",20,cream);
+    if (leg_index == 2) {
+        label(640,553,"Next up  /  The Extremely Territorial Goose",18,"#ff9983");
+}
+    else {
+        label(640,553,"Next stop  /  "+TRAIL[leg_index+1],18,"#ffca58");
+}
+}
+function goose_gauge() {
+    pill(640,606,820,49,ink);
+    if (stunned_for > 0 || honk >= 4) {
+        label(640,614,"The goose is reconsidering its life choices.",22,cream);
+        return;
+}
+    label(612,613,DEMANDS[honk],22,cream);
+    label(992,613,str(int(honk_time+0.999))+"s",22,"#ffc652");
+    let w = 350*honk_time/honk_limit();
+    pill(640,97,360,16,ink);
+    pill(465+w*0.5,97,w+8,8,"#ff8051");
+    for (let i=0; i<4; i++) {
+        let c = "#c9a497";
+        if (i < honk) {
+            c = "#72e0a9";
+}
+        disk(97+i*30,526,13,ink);
+        disk(97+i*30,526,9,c);
+}
+}
 const EMPTY = 0;
 const APPLE = 1;
 const WATER = 2;
@@ -385,8 +663,6 @@ const NEST = 3;
 const REVIVE = 6;
 const RESCUE = 7;
 const PICKUP = 8;
-let ink = "#332637";
-let cream = "#fff4cd";
 let colors = ["#ff7156","#55d9e3"];
 let stations = [[335,350],[845,350],[590,455],[590,245],[416,235],[738,450]];
 let names_list = ["RING","RING","APPLE","FEED","COOK","WATER"];
@@ -422,6 +698,7 @@ let message = "";
 let notice = 0.0;
 let saved = 0;
 function reset() {
+    clear_trail();
     px = [470.0,710.0];
     py = [350.0,350.0];
     face = [1,-1];
@@ -495,7 +772,10 @@ function solve(words) {
     say(words,4);
 }
 function feed(meal) {
-    food = min(100,food+34);
+    food = min(100,food+34+20*int(perks[PIE]));
+    if (perks[TEA]) {
+        wool = min(100,wool+6);
+}
     panic = 0.0;
     bounce = 0.65;
     if (meal == STEW) {
@@ -511,6 +791,9 @@ function feed(meal) {
 }
     else {
         cue(2);
+}
+    if (leg_index == 3 && stunned_for <= 0 && (honk == 1 || (honk == 3 && meal == STEW))) {
+        beat_honk();
 }
 }
 function cook(i) {
@@ -603,8 +886,16 @@ function interact(i) {
     else if (j == 0 || j == 1) {
         pulse[j] = 0.48;
         cue(1);
-        if (moth[j] >= 0) {
-            moth[j] = -3.0;
+        for (let side=0; side<2; side++) {
+            if ((j == side || perks[BELLS]) && moth[side] >= 0) {
+                moth[side] = -3.0;
+}
+}
+        if (leg_index == 3 && stunned_for <= 0 && honk%2 == 0) {
+            bell_time[j] = 2.0;
+            if (bell_time[1-j] > 0) {
+                beat_honk();
+}
 }
 }
     else {
@@ -619,7 +910,17 @@ function encounter() {
     crisis = deck[slot];
     deck[slot] = deck[deck.length-1];
     deck.pop();
-    next_crisis += 14.0;
+    if (adventure) {
+        if (int(next_crisis)%30 == 5) {
+            next_crisis += 13.0;
+}
+        else {
+            next_crisis += 17.0;
+}
+}
+    else {
+        next_crisis += 14.0;
+}
     deadline = 10.0;
     has_spread = false;
     fx = 738;
@@ -638,6 +939,9 @@ function hazards(dt) {
     gust = max(0,gust-dt);
     rain = max(0,rain-dt);
     notice = max(0,notice-dt);
+    if (leg_index == 3) {
+        return;
+}
     if (elapsed >= storm_at) {
         storm_at += 32.0;
         rain = 6.0;
@@ -650,7 +954,7 @@ function hazards(dt) {
         return;
 }
     deadline -= dt;
-    if (crisis == FIRE && deadline < 5 && ! has_spread) {
+    if (crisis == FIRE && deadline < 5 && ! has_spread && ! perks[DRIZZLE]) {
         spread = true;
         has_spread = true;
 }
@@ -695,7 +999,7 @@ function move_player(i,dt) {
         face[i] = dx;
 }
     walking[i] = dx != 0 || dy != 0;
-    let speed = 245*dt/max(1,dist(dx,dy));
+    let speed = 245*(1+0.3*int(perks[BOOTS]))*dt/max(1,dist(dx,dy));
     px[i] += dx*speed;
     py[i] += dy*speed;
     let edge = max(1,dist((px[i]-590)/333.0,(py[i]-350)/171.0));
@@ -763,12 +1067,79 @@ function projectiles(dt) {
 }
 }
 }
+function choose_upgrade() {
+    if (tapped(0,0) || tapped(1,0)) {
+        selected = 0;
+}
+    if (tapped(0,1) || tapped(1,1)) {
+        selected = 1;
+}
+    if (! tapped(0,4) && ! tapped(1,4)) {
+        return;
+}
+    let choice = offers[selected];
+    perks[choice] = true;
+    if (choice == PATCH) {
+        wool = min(100,wool+40);
+}
+    leg_index += 1;
+    state = 1;
+    rain = 0.0;
+    say(PERKS[choice]+" equipped",4);
+    if (leg_index == 3) {
+        moth = [-1.0,-1.0];
+        panic = 0.0;
+        notice = 0.0;
+        knocked = [0.0,0.0];
+        begin_honk();
+}
+}
+function beat_honk() {
+    honk += 1;
+    stunned_for = 1.5;
+    cue(4);
+}
+function boss_clock(dt) {
+    if (stunned_for > 0) {
+        stunned_for = max(0,stunned_for-dt);
+        if (stunned_for == 0) {
+            if (honk >= 4) {
+                state = 4;
+                cue(6);
+}
+            else {
+                begin_honk();
+}
+}
+        return;
+}
+    for (let i=0; i<2; i++) {
+        bell_time[i] = max(0,bell_time[i]-dt);
+}
+    honk_time -= dt;
+    if (honk_time <= 0) {
+        wool -= 25;
+        say("HONK!   -25 wool",5);
+        begin_honk();
+}
+}
 function tick(dt) {
     if (tapped(0,7) || tapped(1,7)) {
         reset();
         return;
 }
+    if (state == CAMP) {
+        choose_upgrade();
+        return;
+}
     if (state == 0) {
+        if (tapped(0,4) || tapped(1,4)) {
+            adventure = true;
+            next_crisis = 5.0;
+            state = 1;
+            say("Goose Crossing or bust!",4);
+            return;
+}
         for (let i=0; i<2; i++) {
             for (let k=0; k<6; k++) {
                 if (held(i,k) || tapped(i,k)) {
@@ -793,7 +1164,13 @@ function tick(dt) {
     elapsed += dt;
     bounce = max(0,bounce-dt);
     hazards(dt);
-    if (elapsed >= next_panic) {
+    if (leg_index == 3) {
+        boss_clock(dt);
+        if (honk >= 4) {
+            return;
+}
+}
+    else if (elapsed >= next_panic) {
         panic = 8.0;
         next_panic += 29.0;
 }
@@ -804,21 +1181,23 @@ function tick(dt) {
             say("Hiccupquake!   -22 wool",5);
 }
 }
-    food = max(0,food-dt*2.7);
+    food = max(0,food-dt*2.7*(1-0.3*int(perks[MINT])));
     if (food <= 0) {
         wool -= dt*6;
 }
     for (let i=0; i<2; i++) {
         pulse[i] = max(0,pulse[i]-dt);
-        let pace = 1+elapsed/140.0;
+        let pace = (1+elapsed/140.0)*(1-0.25*int(perks[HONEY]));
         if (rain > 0) {
             pace *= 0.5;
 }
-        moth[i] += dt*pace;
+        if (leg_index < 3) {
+            moth[i] += dt*pace;
+}
         if (moth[i] >= 9) {
-            wool -= 14;
+            wool -= 14-7*int(perks[FLEECE]);
             moth[i] = -2.0;
-            say("Moth bite!   -14 wool",5);
+            say("Moth bite!   -"+str(14-7*int(perks[FLEECE]))+" wool",5);
 }
         move_player(i,dt);
 }
@@ -827,23 +1206,36 @@ function tick(dt) {
         state = 3;
         cue(7);
 }
-    else if (elapsed >= 90) {
+    else if (adventure && leg_index < 3 && elapsed >= (leg_index+1)*30) {
+        offer_pair();
+        state = CAMP;
+        cue(4);
+}
+    else if (! adventure && elapsed >= 90) {
         state = 4;
         cue(6);
 }
 }
-function pill(x,y,w,h,c) {
-    box(x-w*0.5+h*0.5,y-h*0.5,w-h,h,c);
-    disk(x-w*0.5+h*0.5,y,h*0.5,c);
-    disk(x+w*0.5-h*0.5,y,h*0.5,c);
-}
 function forest() {
-    box(0,0,1280,720,"#ffdda0");
+    box(0,0,1280,720,["#ffdda0","#ffc895","#303156","#eea692"][leg_index]);
+    if (leg_index == 2) {
+        disk(980,95,58,"#fff9c5");
+        disk(1001,79,53,"#303156");
+}
     for (let layer=0; layer<3; layer++) {
         for (let j=0; j<15; j++) {
-            let x = int(j*106+5900-elapsed*(8+layer*11))%1590-150;
+            let x = int(j*106+5900-int(elapsed*(8+layer*11))%1590)%1590-150;
             let y = 124+layer*69+sin(j*3.9)*55;
             let leaf = ["#bec77f","#70ac80","#357e70"][layer];
+            if (leg_index == 1) {
+                leaf = ["#ffa855","#df7644","#913f43"][layer];
+}
+            else if (leg_index == 2) {
+                leaf = ["#645387","#414f79","#214959"][layer];
+}
+            else if (leg_index == 3) {
+                leaf = ["#ec9480","#bd5464","#683761"][layer];
+}
             oval(x,y,103,116,leaf);
             box(x-80,y,160,320,leaf);
             if (layer == 2) {
@@ -855,12 +1247,12 @@ function forest() {
 }
     box(0,420,1280,300,"#9abb59");
     for (let j=0; j<18; j++) {
-        let x = int(j*89+5700-elapsed*49)%1602-140;
+        let x = int(j*89+5700-int(elapsed*49)%1602)%1602-140;
         oval(x,422,92,42+sin(j*8)*14,"#518e56");
 }
     box(0,510,1280,123,"#eab576");
     for (let j=0; j<75; j++) {
-        let x = int(j*83+8400-elapsed*72)%1517-90;
+        let x = int(j*83+8400-int(elapsed*72)%1517)%1517-90;
         let y = 457+(j*67)%260;
         if (y > 510 && y < 632) {
             oval(x,y,12,4,"#d59661");
@@ -871,6 +1263,15 @@ function forest() {
             if (j%3 == 0) {
                 disk(x,y-11,6,"#fff39b");
 }
+}
+}
+    if (leg_index >= 2) {
+        box(0,420,1280,300,"#25254e66");
+        for (let i=0; i<55; i++) {
+            let u = i*43%1280+sin(elapsed+i)*19;
+            let v = 125+i*57%486+cos(elapsed*1.5+i)*15;
+            disk(u,v,6,"#fff35544");
+            disk(u,v,2+sin(elapsed*5+i),"#fff5a4");
 }
 }
 }
@@ -892,6 +1293,15 @@ function stand(j) {
     disk(x,y,40,"#ab6345");
     disk(x,y-5,37,"#f1ae63");
     if (j < 2) {
+        if (leg_index == 3 && honk%2 == 0 && stunned_for <= 0) {
+            pill(x,y-66,106,28,ink);
+            if (bell_time[j] > 0) {
+                label(x,y-60,"READY",16,"#72e0a9");
+}
+            else {
+                label(x,y-60,"RING!",16,"#ffc652");
+}
+}
         if (pulse[j] > 0) {
             for (let k=0; k<14; k++) {
                 let r = 60+(0.48-pulse[j])*150;
@@ -1053,6 +1463,9 @@ function hud() {
     if (state == 0) {
         label(640,56,"The Wandering Colossus",34,cream);
 }
+    else if (leg_index == 3) {
+        label(640,54,"The Extremely Territorial Goose",25,"#ffc652");
+}
     else if (panic > 0) {
         label(640,54,"HICCUPQUAKE! Feed Bert in "+str(int(panic)+1)+"s",23,"#ffbc57");
 }
@@ -1060,19 +1473,30 @@ function hud() {
         label(640,54,"Bert is eating his own wool! Feed him!",22,"#ffbc57");
 }
     else {
-        label(640,54,"Inconvenient Forest   /   "+str(max(0,90-int(elapsed)))+"s left",24,cream);
+        let until = 90;
+        if (adventure) {
+            until = 30*(leg_index+1);
+}
+        label(640,54,TRAIL[leg_index]+"   /   "+str(max(0,until-int(elapsed)))+"s left",24,cream);
 }
     pill(640,674,1224,64,ink);
     label(240,681,"P1   WASD   /   E use   /   Q toss",20,colors[0]);
     label(1040,681,"P2   Arrows   /   Slash use   /   . toss",20,colors[1]);
     label(635,681,"Esc  pause    R  reset    M  sound",16,cream);
     if (state == 0) {
-        pill(640,580,938,78,ink);
-        label(640,573,"Feed Bert apples. Ring each bell when a moth appears. Survive 90 seconds!",21,cream);
-        label(640,602,"MOVE TO START     /     Cook apple + water for a turbo toot",18,"#ffc954");
+        pill(640,579,1008,98,ink);
+        label(640,564,"USE to start the adventure    /    3 stops and a very angry goose",24,"#ffc954");
+        label(640,592,"MOVE TO START a quick 90-second round",19,cream);
+        label(640,615,"Feed Bert apples and ring the bells to keep moths away.",16,cream);
+}
+    else if (state == CAMP) {
+        camp_map();
 }
     else if (state == 1) {
-        if (crisis != 0) {
+        if (leg_index == 3) {
+            goose_gauge();
+}
+        else if (crisis != 0) {
             let prompt = ["","Grab WATER, then use it on the fire!","Use on the monkey to save lunch!","Pick up the egg, then toss it!"][crisis];
             if (spread) {
                 prompt = "Two fires! Each needs a bucket of WATER";
@@ -1081,20 +1505,32 @@ function hud() {
                 prompt = "Toss that egg!   Q  /  Period";
 }
             pill(640,606,652,45,ink);
-            label(640,613,prompt+"    "+str(1+int(deadline))+"s",21,"#ffd260");
+            label(640,613,prompt+"    "+str(int(deadline+0.999))+"s",21,"#ffd260");
 }
         else if (knocked[0] > 0 || knocked[1] > 0) {
             pill(640,606,590,45,ink);
             label(640,613,"Use next to your partner to wake them up!",21,"#ffd260");
 }
         if (notice > 0) {
-            pill(640,102,390,36,ink);
-            label(640,109,message,19,cream);
+            let y = 102;
+            if (leg_index == 3) {
+                y = 136;
+}
+            pill(640,y,390,36,ink);
+            label(640,y+7,message,19,cream);
 }
 }
     else {
         pill(640,350,682,154,ink);
-        label(640,346,["","","Tea break","Bert has gone bald!","Migration accomplished!"][state],39,cream);
+        let title = ["","","Tea break","Bert has gone bald!","Migration accomplished!"][state];
+        if (state == 4 && adventure) {
+            title = "The goose admits defeat!";
+}
+        label(640,346,title,39,cream);
+        if (leg_index > 0) {
+            pill(640,447,648,43,ink);
+            label(640,453,upgrade_names(),18,"#ffce61");
+}
         if (state == 2) {
             label(640,387,"Esc to resume",22,colors[1]);
 }
@@ -1106,6 +1542,9 @@ function hud() {
 function paint() {
     forest();
     sheep(elapsed,food<30 || panic>0 || crisis==FIRE);
+    if (leg_index == 3) {
+        goose(elapsed,clamp(1-honk_time/honk_limit(),0,1),stunned_for>0 || state==4);
+}
     for (let j=0; j<stations.length; j++) {
         stand(j);
 }

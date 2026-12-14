@@ -1,0 +1,1238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Last Train Standing · Haunted Pass</title>
+<style>
+  body { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #151526; overflow: hidden }
+  a { color: #ffda8e; text-decoration: none; font: bold 15px/36px system-ui, sans-serif }
+  a:hover, a:focus-visible { text-decoration: underline }
+  canvas { display: block; width: min(100vw, calc(177.77778vh - 64px)); width: min(100vw, calc(177.77778dvh - 64px)); height: auto }
+</style>
+</head>
+<body>
+<a href="../index.html">← Play The Wandering Colossus</a>
+<canvas width="1280" height="720" aria-label="Last Train Standing, a two-player co-op game">
+  Use WASD, E, Q and arrows, slash, period. Escape pauses. R restarts. M toggles sound.
+</canvas>
+<script>
+(() => {
+  "use strict";
+  const ctx = document.querySelector("canvas").getContext("2d");
+  ctx.lineCap = "round";
+  ctx.textAlign = "center";
+  function oval(x,y,rx,ry,c) {
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.ellipse(x,y,Math.abs(rx),Math.abs(ry),0,0,Math.PI*2);
+    ctx.fill();
+  }
+  function disk(x,y,r,c) { oval(x,y,r,r,c); }
+  function box(x,y,w,h,c) {
+    ctx.fillStyle = c;
+    ctx.fillRect(x,y,w,h);
+  }
+  function line2(x,y,u,v,width,c) {
+    ctx.strokeStyle = c;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(x,y);
+    ctx.lineTo(u,v);
+    ctx.stroke();
+  }
+  function label(x,y,s,size,c) {
+    ctx.fillStyle = c;
+    ctx.font = 'bold ' + size + 'px ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", sans-serif';
+    ctx.fillText(s,x,y);
+  }
+  const {sin,cos,sqrt,abs,min,max,floor,trunc:int} = Math;
+  const str = String;
+  const randi = () => Math.floor(Math.random()*4294967296);
+  const clamp = (v,lo,hi) => min(hi,max(lo,v));
+
+  // Seconds per note, then frequencies. Keep in sync with main.gd.
+  const tunes = [
+    [.065,523,784], [.22,698,932], [.085,330,392,262],
+    [.12,740,494,740], [.09,659,784,1047], [.105,185,110],
+    [.14,523,659,784,1047,784,1047], [.17,392,330,294,196],
+    [.07,330,392,523,659,784,1047]
+  ];
+  let audio, master, muted = false;
+  function enableAudio() {
+    if (muted || !globalThis.AudioContext) return;
+    try {
+      if (!audio) {
+        audio = new AudioContext();
+        master = audio.createGain();
+        master.connect(audio.destination);
+      }
+      if (audio.state === "suspended") audio.resume().catch(()=>{});
+    } catch { /* Continue silently if the browser blocks audio. */ }
+  }
+  addEventListener("pointerdown", enableAudio);
+  function cue(id) {
+    if (muted || !master || audio.state !== "running") return;
+    const [duration,...notes] = tunes[id];
+    let start = audio.currentTime;
+    for (const hz of notes) {
+      const tone = audio.createOscillator(), gain = audio.createGain();
+      tone.type = id === 8 ? "sawtooth" : "triangle";
+      tone.frequency.value = hz;
+      gain.gain.setValueAtTime(0,start);
+      gain.gain.linearRampToValueAtTime(.12,start+.006);
+      gain.gain.linearRampToValueAtTime(0,start+duration);
+      tone.connect(gain).connect(master);
+      tone.start(start);
+      start += duration;
+      tone.stop(start);
+    }
+  }
+  const keys = [
+    ["KeyA","KeyD","KeyW","KeyS","KeyE","KeyQ","Escape","KeyR"],
+    ["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Slash","Period","Escape","KeyR"]
+  ];
+  const down = new Set(), presses = new Set();
+  addEventListener("keydown", e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.code === "KeyM" && !e.repeat) {
+      muted = !muted;
+      if (master) master.gain.value = muted ? 0 : 1;
+    }
+    if (!e.repeat) enableAudio();
+    if (!keys.some(row => row.includes(e.code))) return;
+    e.preventDefault();
+    if (!e.repeat && !down.has(e.code)) presses.add(e.code);
+    down.add(e.code);
+  });
+  addEventListener("keyup", e => down.delete(e.code));
+  addEventListener("blur", () => {
+    down.clear();
+    presses.clear();
+    game.pause();
+  });
+  let pads = [[],[]], previous = pads;
+  function pollPads() {
+    previous = pads;
+    const available = Array.from(navigator.getGamepads?.() || []).filter(Boolean);
+    pads = keys.map((_, i) => {
+      const p = available[i];
+      if (!p) return [];
+      const button = k => !!p.buttons[k]?.pressed;
+      return [
+        button(14) || p.axes[0] < -0.45, button(15) || p.axes[0] > 0.45,
+        button(12) || p.axes[1] < -0.45, button(13) || p.axes[1] > 0.45,
+        button(0), button(2), button(9), button(8)
+      ];
+    });
+  }
+  const held = (i,k) => down.has(keys[i][k]) || !!pads[i][k];
+  const tapped = (i,k) => presses.has(keys[i][k]) || (!!pads[i][k] && !previous[i][k]);
+
+  const game = (() => {
+    function valley(t) {
+    box(0,0,1280,720,"#22203e");
+    for (let layer=0; layer<7; layer++) {
+        box(0,70+layer*31,1280,31,["#302653","#433062","#63366e","#874370","#bd5d70","#f78970","#ffb371"][layer]);
+}
+    for (let j=0; j<68; j++) {
+        let x = (113*j+3901-int(t*2)%1340)%1340-30;
+        let y = (73*j)%166;
+        let s = 1.4+sin(t*3+j*4);
+        disk(x,y,s,"#ffe6b4");
+        if (j%6 == 0) {
+            line2(x,y-4,x,y+4,1,"#fff4d9");
+            line2(x-4,y,x+4,y,1,"#fff4d9");
+}
+}
+    let moon = 199-65*sin(t*0.012);
+    disk(moon,128,66,"#ffdf9635");
+    disk(moon,128,52,"#ffdf9660");
+    disk(moon,128,43,"#fff0bd");
+    oval(moon-16,118,9,12,"#fbd99a");
+    disk(moon+3,148,6,"#fbd99a");
+    for (let layer=0; layer<2; layer++) {
+        let col = ["#63315f","#302248"][layer];
+        for (let j=0; j<18; j++) {
+            let x = (j*91+9500-int(t*(14+layer*34))%1638)%1638-180;
+            let y = 191+layer*51+sin(j*3.1+layer)*53;
+            oval(x,y+124,101,129,col);
+            box(x-80,y+105,160,230,col);
+            if (layer == 1 && j%2 == 0) {
+                line2(x,y+127,x+10,y-33,11,col);
+                line2(x+8,y+13,x-25,y-21,8,col);
+                line2(x-25,y-21,x-20,y-52,6,col);
+                line2(x+8,y+44,x+48,y+4,8,col);
+                line2(x+48,y+4,x+47,y-12,7,col);
+                for (let k=0; k<2; k++) {
+                    disk(x+18*k-9,y+47,5,"#f88551");
+}
+}
+}
+}
+    box(0,475,1280,245,"#161a32");
+    for (let j=0; j<35; j++) {
+        let x = (j*42+15600-int(t*148)%1470)%1470-90;
+        line2(x,503,x-82,738,14,"#42314d");
+        line2(x,503,x-82,738,3,"#6b4661");
+}
+    for (let k=0; k<2; k++) {
+        box(0,539+k*76,1280,14,"#271d33");
+        box(0,539+k*76,1280,4,"#827899");
+}
+}
+function driving_wheel(x,y,r,angle) {
+    let edge = "#21182c";
+    disk(x,y,r+5,edge);
+    disk(x,y,r,"#b6b2b5");
+    disk(x,y,r-5,edge);
+    disk(x,y,r-9,"#a04437");
+    disk(x,y,r-14,edge);
+    for (let k=0; k<8; k++) {
+        let a = angle+k*0.7854;
+        line2(x,y,x+cos(a)*(r-10),y+sin(a)*(r-10),7,"#da5a39");
+}
+    disk(x,y,15,edge);
+    disk(x,y,10,"#ffc465");
+}
+function carriage(x,paint) {
+    let edge = "#26182a";
+    box(x-7,167,419,339,edge);
+    box(x,174,405,325,paint);
+    box(x+8,183,389,286,edge);
+    for (let n=0; n<9; n++) {
+        let y = 191+n*30;
+        box(x+16,y,373,28,["#db945b","#d68a51","#e29e5d"][n%3]);
+        box(x+16,y,373,3,"#ffca783d");
+        let seam = x+88+(n*73)%220;
+        box(seam,y,3,28,"#8c5048");
+        disk(seam-8,y+12,2,"#a95f44");
+        disk(seam+10,y+12,2,"#a95f44");
+        for (let k=0; k<5; k++) {
+            let u = x+23+(k*71+n*18)%333;
+            line2(u,y+15,u+26,y+15,2,"#eead6b");
+}
+}
+    box(x,478,405,6,"#f7aa53");
+    for (let side=0; side<2; side++) {
+        let xx = x+side*377;
+        box(xx-4,164,37,342,edge);
+        box(xx+1,168,27,333,"#536573");
+        box(xx+1,168,6,333,"#8b9b9d");
+        for (let k=0; k<8; k++) {
+            disk(xx+14,182+43*k,6,edge);
+            disk(xx+14,181+43*k,4,"#eeb25f");
+}
+        for (let n=0; n<2; n++) {
+            let yy = 183+n*264;
+            box(xx-7,yy-9,43,20,edge);
+            box(xx-3,yy-6,35,13,"#fabf55");
+}
+}
+    for (let n=0; n<6; n++) {
+        let rx = x+39+n*65;
+        line2(rx,168,rx,146,7,edge);
+        disk(rx,146,5,edge);
+}
+    line2(x+39,145,x+364,145,9,edge);
+    line2(x+39,143,x+364,143,3,"#f1bc72");
+}
+function engine(t) {
+    let edge = "#21182c";
+    let red = "#b83c34";
+    let a = t*4.2;
+    box(111,474,1081,50,edge);
+    box(111,485,1081,21,red);
+    box(114,485,1077,5,"#fc9652");
+    box(1001,290,178,177,edge);
+    oval(1180,385,49,94,edge);
+    oval(1179,385,41,85,"#536678");
+    box(1010,301,165,161,"#325868");
+    box(1010,309,165,36,"#508497");
+    box(1010,416,165,32,"#2b384e");
+    for (let i=0; i<3; i++) {
+        let x = 1041+i*64;
+        box(x-9,291,22,178,edge);
+        box(x-4,296,12,168,"#e4813c");
+        box(x-4,306,12,38,"#ffcd70");
+}
+    disk(1210,351,49,"#ffda7440");
+    disk(1210,351,34,edge);
+    disk(1210,351,28,"#f8993e");
+    disk(1210,351,22,"#fff5b2");
+    disk(1202,345,11,"#fffdec");
+    box(1092,186,73,114,edge);
+    box(1100,189,57,102,"#374659");
+    box(1104,202,12,72,"#738898");
+    box(1083,268,92,28,edge);
+    box(1090,274,77,16,"#eeaa50");
+    box(1072,174,114,42,edge);
+    box(1080,180,98,28,red);
+    box(1080,180,98,8,"#ff9651");
+    for (let k=0; k<12; k++) {
+        let age = ((int(t*115)+k*38)%456)/456.0;
+        let sx = 1130-430*age;
+        let sy = 170-175*sqrt(age)+sin(11*age+t*4)*6;
+        disk(sx,sy,19+43*age,"#aca1c52c");
+        disk(sx-8,sy-4,16+35*age,"#f5e6db33");
+}
+    for (let j=0; j<5; j++) {
+        line2(1178+j*9,445,1214+j*9,532,11,edge);
+        line2(1178+j*9,445,1214+j*9,532,5,"#ff7741");
+}
+    box(1202,527,61,11,edge);
+    for (let k=0; k<2; k++) {
+        let offset = k*480;
+        for (let n=0; n<3; n++) {
+            driving_wheel(213+offset+n*137,512,38,a);
+}
+        let pin = 213+offset+17*cos(a);
+        let yy = 512+17*sin(a);
+        line2(pin,yy,pin+274,yy,12,edge);
+        line2(pin,yy,pin+274,yy,6,"#bac0c7");
+        for (let n=0; n<3; n++) {
+            disk(pin+n*137,yy,7,edge);
+            disk(pin+n*137,yy,4,"#f89d47");
+}
+}
+    driving_wheel(1114,495,54,a*0.7);
+    carriage(145,"#a84138");
+    carriage(625,"#236162");
+    box(514,278,145,129,edge);
+    for (let n=0; n<8; n++) {
+        box(517+17*n,284,15,114,"#71848a");
+}
+    for (let k=0; k<2; k++) {
+        let y = 287+108*k;
+        line2(514,y,659,y,12,edge);
+        line2(514,y,659,y,5,"#f6b55b");
+}
+}
+function tunnel(t) {
+    box(0,0,1280,538,"#16162ded");
+    for (let j=0; j<8; j++) {
+        let x = (j*210+1680-int(t*277)%1680)%1680-190;
+        box(x-14,0,28,537,"#2e2342");
+        box(x-10,0,8,537,"#533751");
+        disk(x,112,65,"#ff7b2329");
+        disk(x,112,36,"#ffaa3a4c");
+        box(x-16,85,32,55,"#14162d");
+        box(x-10,93,20,37,"#ffe278");
+        box(x-5,98,10,26,"#fff9cf");
+}
+}
+function actor(i,x,y,facing,t,walking,down) {
+    let edge = "#332637";
+    let ivory = "#fff7db";
+    let coat = ["#ff674e","#4dd9e7"][i];
+    let stride = 0.0;
+    let lift = sin(t*3+i)*1.3;
+    if (walking) {
+        stride = sin(t*18)*5;
+        lift = -abs(stride)*0.7;
+}
+    if (down) {
+        stride = 0;
+        lift = 5;
+}
+    oval(x,y+24,26,8,"#9f583955");
+    for (let j=0; j<2; j++) {
+        let side = j*2-1;
+        let foot = x+side*(12+stride);
+        let base = y+22+min(0,side*stride);
+        oval(foot,base,10,7,edge);
+        oval(foot,base,6,3,coat);
+        let hand = x+21*side;
+        disk(hand,y+13+stride*side,8,edge);
+        disk(hand,y+13+stride*side,5,coat);
+}
+    let cy = y+lift;
+    oval(x,cy+6,23,20,edge);
+    oval(x,cy+6,19,16,coat);
+    oval(x,cy+9,13,11,ivory);
+    let eye_y = cy+4;
+    let gap = 8;
+    oval(x,cy-2,28,24,edge);
+    oval(x,cy-2,24,20,coat);
+    oval(x,cy+4,20,12,ivory);
+    eye_y = cy+3;
+    line2(x-12,cy+15,x+12,cy+15,6,edge);
+    line2(x-11,cy+15,x+11,cy+15,3,"#ffd76a");
+    if (i == 0) {
+        oval(x,cy-21,29,15,edge);
+        oval(x,cy-21,25,11,"#334772");
+        box(x-24,cy-20,48,5,"#f8b92d");
+        oval(x+facing*6,cy-13,25,6,edge);
+        disk(x,cy-23,6,"#ffdf67");
+}
+    else {
+        oval(x,cy-20,28,13,edge);
+        oval(x,cy-20,24,10,"#b36739");
+        for (let j=0; j<2; j++) {
+            let lens = x-11+22*j;
+            disk(lens,cy-17,12,edge);
+            disk(lens,cy-17,9,"#f5b04d");
+            disk(lens,cy-17,7,"#275574");
+            disk(lens-2,cy-19,3,"#bdf9ff");
+}
+}
+    for (let j=0; j<2; j++) {
+        let ex = x+(j*2-1)*gap+facing*2;
+        if (down) {
+            line2(ex-3,eye_y-3,ex+3,eye_y+3,3,edge);
+            line2(ex+3,eye_y-3,ex-3,eye_y+3,3,edge);
+}
+        else if (sin(t*2.7+i) > 0.995) {
+            line2(ex-4,eye_y,ex+4,eye_y,3,edge);
+}
+        else {
+            oval(ex,eye_y,4,5,edge);
+            disk(ex+1,eye_y-2,1.5,ivory);
+}
+}
+}
+function raccoon(x,y,t) {
+    let edge = "#25182d";
+    let cy = y+sin(t*7)*4;
+    for (let j=0; j<6; j++) {
+        disk(x+22+j*4,cy+20-j*6+sin(t*9+j)*3,9,["#3f364c","#cdced4"][j%2]);
+}
+    oval(x,cy+13,22,22,edge);
+    oval(x,cy+13,17,17,"#9f93a0");
+    for (let i=0; i<2; i++) {
+        disk(x-21+42*i,cy-21,12,edge);
+        disk(x-21+42*i,cy-21,7,"#ffaf70");
+}
+    oval(x,cy,34,26,edge);
+    oval(x,cy,30,22,"#aea0ac");
+    oval(x,cy,30,14,edge);
+    for (let i=0; i<2; i++) {
+        let ex = x-13+26*i;
+        disk(ex,cy,8,"#ffedca");
+        disk(ex,cy,4,edge);
+        line2(ex-9,cy-13+8*i,ex+9,cy-5-8*i,5,edge);
+}
+    oval(x,cy+11,12,9,"#fbe7c2");
+    oval(x,cy+6,7,5,edge);
+}
+function parcel(x,y,t,urgent) {
+    let edge = "#26182a";
+    let u = x+2*cos(t*16);
+    let paper = "#c674d9";
+    if (urgent) {
+        paper = "#fa4e5e";
+        u += sin(t*31)*4;
+}
+    box(u-25,y-22,50,45,edge);
+    box(u-21,y-18,42,37,paper);
+    box(u-5,y-18,10,37,"#ffe388");
+    box(u-21,y-6,42,9,"#ffe388");
+    for (let j=0; j<2; j++) {
+        oval(u-10+20*j,y-23,13,9,edge);
+        oval(u-10+20*j,y-23,9,5,"#ffcc39");
+}
+    disk(u,y-1,12,edge);
+    label(u,y+5,"?",17,"#ffe388");
+}
+const EMPTY = 0;
+const COAL = 1;
+const WATER = 2;
+const BOOST = 3;
+const PARCEL = 4;
+const FIRE = 1;
+const THIEF = 2;
+const MAIL = 3;
+const REVIVE = 6;
+const RESCUE = 7;
+const PICKUP = 8;
+let ink = "#332637";
+let cream = "#fff4cd";
+let colors = ["#ff7156","#55d9e3"];
+let stations = [[245,350],[935,350],[444,416],[735,245],[355,245],[820,416]];
+let names_list = ["TOOT","TOOT","COAL","STOKE","MIX","WATER"];
+let px = [];
+let py = [];
+let face = [];
+let hands = [];
+let walking = [];
+let knocked = [];
+let loose = [];
+let ghost = [];
+let pulse = [];
+let elapsed = 0.0;
+let track_time = 0.0;
+let steam = 0.0;
+let hull = 0.0;
+let state = 0;
+let signal_lights = [false,false];
+let panic = 0.0;
+let next_panic = 0.0;
+let bounce = 0.0;
+let tank = EMPTY;
+let crisis = 0;
+let deadline = 0.0;
+let next_crisis = 0.0;
+let deck = [];
+let fx = 0;
+let fy = 0;
+let spread = false;
+let has_spread = false;
+let rain = 0.0;
+let storm_at = 0.0;
+let gust = 0.0;
+let message = "";
+let notice = 0.0;
+let saved = 0;
+function reset() {
+    px = [435.0,820.0];
+    py = [337.0,337.0];
+    face = [1,-1];
+    hands = [EMPTY,EMPTY];
+    walking = [false,false];
+    knocked = [0.0,0.0];
+    loose = [];
+    ghost = [-3.0,-7.0];
+    pulse = [0.0,0.0];
+    elapsed = 0.0;
+    steam = 85.0;
+    hull = 100.0;
+    state = 0;
+    panic = 0.0;
+    next_panic = 21.0;
+    signal_lights = [false,false];
+    bounce = 0.0;
+    tank = EMPTY;
+    crisis = 0;
+    deadline = 0.0;
+    next_crisis = 10.0;
+    deck = [];
+    spread = false;
+    rain = 0.0;
+    storm_at = 32.0;
+    gust = 0.0;
+    notice = 0.0;
+    saved = 0;
+}
+function dist(x,y) {
+    return sqrt(x*x+y*y);
+}
+function target(i) {
+    let other = 1-i;
+    if (knocked[other] > 0 && dist(px[i]-px[other],py[i]-py[other]) < 82) {
+        return REVIVE;
+}
+    let best = 72.0;
+    let result = -1;
+    for (let j=0; j<stations.length; j++) {
+        let d = dist(px[i]-stations[j][0],py[i]-stations[j][1]);
+        if (d < best) {
+            best = d;
+            result = j;
+}
+}
+    if (crisis != 0 && near_hazard(px[i],py[i],min(best,70))) {
+        if (crisis == THIEF || (crisis == FIRE && hands[i] == WATER) || (crisis == MAIL && hands[other] != PARCEL)) {
+            return RESCUE;
+}
+}
+    if (hands[i] == EMPTY) {
+        for (let j=0; j<loose.length; j++) {
+            let d = dist(px[i]-loose[j][0],py[i]-loose[j][1]);
+            if (d < min(best,48)) {
+                best = d;
+                result = j+PICKUP;
+}
+}
+}
+    return result;
+}
+function say(words,sound) {
+    message = words;
+    notice = 1.65;
+    cue(sound);
+}
+function solve(words) {
+    crisis = 0;
+    spread = false;
+    saved += 1;
+    say(words,4);
+}
+function stoke(fuel) {
+    steam = min(100,steam+34);
+    bounce = 0.65;
+    if (fuel == BOOST) {
+        steam = 100;
+        hull = min(100,hull+12);
+        gust = 1.25;
+        ghost = [-4.0,-4.0];
+        loose = [];
+        if (crisis == THIEF) {
+            solve("Coal thief blown away!");
+}
+        say("Overdrive!   +12 hull",8);
+}
+    else {
+        cue(2);
+}
+}
+function mix(i) {
+    if (hands[i] == COAL || hands[i] == WATER) {
+        if (tank == EMPTY) {
+            tank = hands[i];
+            hands[i] = EMPTY;
+            say(["","Add WATER at MIX!","Add COAL at MIX!"][tank],0);
+            return;
+}
+        if (hands[i] != tank) {
+            hands[i] = BOOST;
+            tank = EMPTY;
+            say("Boost ready! Take it to STOKE",4);
+            return;
+}
+}
+    say(["Mixer needs coal + water","Mixer needs water","Mixer needs coal"][tank],0);
+}
+function near_hazard(x,y,r) {
+    return dist(x-fx,y-fy) < r || (spread && dist(x-1180+fx,y-700+fy) < r);
+}
+function douse(x,y) {
+    if (spread) {
+        if (dist(x-fx,y-fy) < 70) {
+            fx = 1180-fx;
+            fy = 700-fy;
+}
+        spread = false;
+        say("One more fire!",0);
+}
+    else {
+        solve("Fire out. All aboard!");
+}
+}
+function drop_item(i) {
+    if (hands[i] != EMPTY && hands[i] != PARCEL) {
+        loose.push([px[i],py[i],0.0,0.0,0.0,hands[i]]);
+        hands[i] = EMPTY;
+}
+}
+function interact(i) {
+    let j = target(i);
+    if (j == REVIVE) {
+        knocked[1-i] = 0.0;
+        say("Back on duty!",4);
+}
+    else if (hands[i] == PARCEL) {
+        say("Toss the parcel!",3);
+}
+    else if (j == RESCUE) {
+        if (crisis == THIEF) {
+            solve("Freeloader evicted!");
+}
+        else if (crisis == MAIL) {
+            drop_item(i);
+            hands[i] = PARCEL;
+            cue(0);
+}
+        else {
+            hands[i] = EMPTY;
+            douse(px[i],py[i]);
+}
+}
+    else if (j >= PICKUP) {
+        hands[i] = loose[j-PICKUP][5];
+        loose[j-PICKUP] = loose[loose.length-1];
+        loose.pop();
+        cue(0);
+}
+    else if (j == 2 || j == 5) {
+        if (hands[i] == BOOST) {
+            say("Bring boost to STOKE!",0);
+}
+        else {
+            hands[i] = COAL;
+            if (j == 5) {
+                hands[i] = WATER;
+}
+            cue(0);
+}
+}
+    else if (j == 3 && (hands[i] == COAL || hands[i] == BOOST)) {
+        stoke(hands[i]);
+        hands[i] = EMPTY;
+}
+    else if (j == 4) {
+        mix(i);
+}
+    else if (j == 0 || j == 1) {
+        pulse[j] = 0.48;
+        cue(1);
+        if (panic > 0) {
+            signal_lights[j] = true;
+            if (signal_lights[0] && signal_lights[1]) {
+                panic = 0.0;
+                saved += 1;
+                say("Tunnel clear!",4);
+}
+}
+        if (ghost[j] >= 0) {
+            ghost[j] = -3.0;
+}
+}
+    else {
+        drop_item(i);
+}
+}
+function encounter() {
+    if (deck.length == 0) {
+        deck = [FIRE,THIEF,MAIL];
+}
+    let slot = randi()%deck.length;
+    crisis = deck[slot];
+    deck[slot] = deck[deck.length-1];
+    deck.pop();
+    next_crisis += 14.0;
+    deadline = 10.0;
+    has_spread = false;
+    fx = 469;
+    fy = 265;
+    if (randi()%2 == 0) {
+        fx = 711;
+        fy = 435;
+}
+    if (crisis != FIRE) {
+        fx = 590;
+        fy = 350;
+}
+    cue(3);
+}
+function hazards(dt) {
+    gust = max(0,gust-dt);
+    rain = max(0,rain-dt);
+    notice = max(0,notice-dt);
+    if (elapsed >= storm_at) {
+        storm_at += 32.0;
+        rain = 6.0;
+        say("Downpour! Ghosts slow down",3);
+}
+    if (elapsed >= next_crisis) {
+        encounter();
+}
+    if (crisis == 0) {
+        return;
+}
+    deadline -= dt;
+    if (crisis == FIRE && deadline < 5 && ! has_spread) {
+        spread = true;
+        has_spread = true;
+}
+    if (deadline > 0) {
+        return;
+}
+    if (crisis == FIRE) {
+        hull -= 12;
+        if (spread) {
+            hull -= 8;
+}
+        rain = 5.0;
+        say("Rain at last! Paint scorched",5);
+}
+    else if (crisis == THIEF) {
+        steam = max(0,steam-32);
+        say("Raccoon stole the coal!",5);
+}
+    else {
+        let victim = 0;
+        if (hands[1] == PARCEL || (hands[0] != PARCEL && dist(px[1]-fx,py[1]-fy) < dist(px[0]-fx,py[0]-fy))) {
+            victim = 1;
+}
+        drop_item(victim);
+        hands[victim] = EMPTY;
+        knocked[victim] = 9.0;
+        hull -= 10;
+        say("Cursed mail! Help P"+str(victim+1),5);
+}
+    crisis = 0;
+    spread = false;
+}
+function move_player(i,dt) {
+    walking[i] = false;
+    if (knocked[i] > 0) {
+        knocked[i] = max(0,knocked[i]-dt);
+        return;
+}
+    let dx = int(held(i,1))-int(held(i,0));
+    let dy = int(held(i,3))-int(held(i,2));
+    if (dx != 0) {
+        face[i] = dx;
+}
+    walking[i] = dx != 0 || dy != 0;
+    let old_x = px[i];
+    let speed = 260*dt/max(1,dist(dx,dy));
+    px[i] += dx*speed;
+    py[i] += dy*speed;
+    px[i] = clamp(px[i],184,996);
+    py[i] = clamp(py[i],224,433);
+    if (px[i] > 513 && px[i] < 667) {
+        if (py[i] < 309 || py[i] > 380) {
+            if (old_x <= 513) {
+                px[i] = 513;
+}
+            else if (old_x >= 667) {
+                px[i] = 667;
+}
+            else {
+                py[i] = clamp(py[i],309,380);
+}
+}
+}
+    if (tapped(i,4)) {
+        interact(i);
+}
+    else if (tapped(i,5) && hands[i] != EMPTY) {
+        if (dx == 0 && dy == 0) {
+            dx = face[i];
+}
+        if (hands[i] == PARCEL) {
+            solve("Return to sender!");
+}
+        loose.push([px[i],py[i],dx*540,dy*540,0.42,hands[i]]);
+        hands[i] = EMPTY;
+}
+}
+function projectiles(dt) {
+    for (let j=0; j<loose.length; j++) {
+        let a = loose[j];
+        if (a[4] <= 0) {
+            continue;
+}
+        a[4] -= dt;
+        a[0] += a[2]*dt;
+        a[1] += a[3]*dt;
+        if (a[5] == PARCEL) {
+            if (a[4] <= 0) {
+                a[4] = -2;
+}
+            continue;
+}
+        if ((a[5] == COAL || a[5] == BOOST) && dist(a[0]-735,a[1]-245) < 46) {
+            a[4] = -2;
+            stoke(a[5]);
+            if (a[5] == BOOST) {
+                return;
+}
+}
+        else if (a[5] == WATER && crisis == FIRE && near_hazard(a[0],a[1],53)) {
+            a[4] = -2;
+            douse(a[0],a[1]);
+}
+        else if (a[0] < 184 || a[0] > 996 || a[1] < 224 || a[1] > 433) {
+            a[4] = 0;
+}
+        else {
+            for (let i=0; i<2; i++) {
+                if (a[4] > 0 && a[4] < 0.30 && hands[i] == EMPTY && knocked[i] <= 0 && dist(px[i]-a[0],py[i]-a[1]) < 36) {
+                    hands[i] = a[5];
+                    a[4] = -2;
+                    cue(0);
+}
+}
+}
+        if (a[4] <= 0 && a[4] != -2) {
+            a[0] = clamp(a[0],184,996);
+            a[1] = clamp(a[1],224,433);
+            if (a[0] > 513 && a[0] < 667) {
+                a[1] = clamp(a[1],309,380);
+}
+}
+}
+    let count = loose.length;
+    for (let j=0; j<count; j++) {
+        let n = count-1-j;
+        if (loose[n][4] == -2) {
+            loose[n] = loose[loose.length-1];
+            loose.pop();
+}
+}
+}
+function tick(dt) {
+    if (tapped(0,7) || tapped(1,7)) {
+        reset();
+        return;
+}
+    if (state == 0 || state == 1) {
+        track_time += dt;
+}
+    if (state == 0) {
+        for (let i=0; i<2; i++) {
+            for (let k=0; k<6; k++) {
+                if (held(i,k) || tapped(i,k)) {
+                    state = 1;
+}
+}
+}
+        return;
+}
+    if (tapped(0,6) || tapped(1,6)) {
+        if (state == 2) {
+            state = 1;
+}
+        else if (state == 1) {
+            state = 2;
+}
+        return;
+}
+    if (state != 1) {
+        return;
+}
+    elapsed += dt;
+    bounce = max(0,bounce-dt);
+    hazards(dt);
+    if (elapsed >= next_panic) {
+        panic = 8.0;
+        signal_lights = [false,false];
+        cue(3);
+        next_panic += 29.0;
+}
+    if (panic > 0) {
+        panic -= dt;
+        if (panic <= 0) {
+            hull -= 22;
+            say("Tunnel scrape!   -22 hull",5);
+}
+}
+    steam = max(0,steam-dt*2.7);
+    if (steam <= 0) {
+        hull -= dt*6;
+}
+    for (let i=0; i<2; i++) {
+        pulse[i] = max(0,pulse[i]-dt);
+        let pace = 1+elapsed/140.0;
+        if (rain > 0) {
+            pace *= 0.5;
+}
+        ghost[i] += dt*pace;
+        if (ghost[i] >= 9) {
+            hull -= 14;
+            ghost[i] = -2.0;
+            say("Ghost strike!   -14 hull",5);
+}
+        move_player(i,dt);
+}
+    projectiles(dt);
+    if (hull <= 0) {
+        state = 3;
+        cue(7);
+}
+    else if (elapsed >= 90) {
+        state = 4;
+        cue(6);
+}
+}
+function pill(x,y,w,h,c) {
+    box(x-w*0.5+h*0.5,y-h*0.5,w-h,h,c);
+    disk(x-w*0.5+h*0.5,y,h*0.5,c);
+    disk(x+w*0.5-h*0.5,y,h*0.5,c);
+}
+function coal(x,y) {
+    disk(x,y,17,ink);
+    disk(x-1,y-2,13,"#464158");
+    disk(x+7,y-6,7,"#322c47");
+    line2(x-10,y-4,x-5,y-10,4,"#9a9fc4");
+    disk(x+8,y+7,3,"#ff833c");
+}
+function stand(j) {
+    let x = stations[j][0];
+    let y = stations[j][1];
+    oval(x,y+14,56,29,"#4c27387c");
+    if (j < 2 && panic > 0) {
+        let col = "#ff5357";
+        if (signal_lights[j]) {
+            col = "#72f6b6";
+}
+        disk(x,y,58+3*sin(elapsed*14),col);
+}
+    if ((knocked[0] <= 0 && target(0) == j) || (knocked[1] <= 0 && target(1) == j)) {
+        disk(x,y,52,"#ffc631");
+}
+    disk(x,y,45,ink);
+    disk(x,y,40,"#3d4c61");
+    disk(x,y-5,37,"#da8450");
+    if (j < 2) {
+        if (pulse[j] > 0) {
+            for (let k=0; k<14; k++) {
+                let r = 60+(0.48-pulse[j])*150;
+                disk(x+cos(k*0.449)*r,y+sin(k*0.449)*r,5,"#ffad29");
+}
+}
+        disk(x,y-28,8,ink);
+        disk(x,y+14,10,ink);
+        disk(x,y-6,23,ink);
+        disk(x,y-6,19,"#ffd52e");
+        pill(x,y+8,58,14,ink);
+        pill(x,y+8,50,6,"#ffd52e");
+        disk(x-8,y-13,5,cream);
+}
+    else if (j == 2) {
+        coal(x+11,y-8);
+        coal(x-11,y-6);
+        coal(x,y-24);
+        box(x-30,y,60,21,ink);
+        box(x-26,y+4,52,13,"#bb6841");
+}
+    else if (j == 4) {
+        oval(x,y+1,28,21,ink);
+        line2(x-32,y-9,x+32,y-9,7,ink);
+        oval(x,y-9,22,6,"#ff8b38");
+        if (tank != EMPTY) {
+            item(x,y-21,tank);
+}
+        else {
+            for (let k=0; k<3; k++) {
+                disk(x-12+12*k,y-22+sin(elapsed*5+k)*4,4,cream);
+}
+}
+}
+    else if (j == 5) {
+        bucket(x,y);
+}
+    else {
+        oval(x,y,29,33,ink);
+        box(x-28,y,56,24,ink);
+        for (let bar=0; bar<3; bar++) {
+            oval(x-13+13*bar,y+3,10,16+sin(elapsed*12+bar)*5,"#f24b25");
+            oval(x-13+13*bar,y+9,7,10+sin(elapsed*12+bar)*4,"#ffdb4f");
+}
+        for (let bar=0; bar<4; bar++) {
+            box(x-22+13*bar,y-13,5,35,ink);
+}
+}
+    pill(x,y+40,82,25,ink);
+    label(x,y+46,names_list[j],15,cream);
+}
+function pest(i) {
+    let x = 56+ghost[i]*13;
+    if (i == 1) {
+        x = 1216-ghost[i]*22;
+}
+    let y = 337+sin(elapsed*5+i)*20;
+    disk(x,y,54,"#42eff939");
+    for (let j=0; j<3; j++) {
+        oval(x-24+24*j,y+22+sin(j*3+elapsed*11)*4,15,22,ink);
+}
+    for (let j=0; j<3; j++) {
+        oval(x-24+24*j,y+21+sin(j*3+elapsed*11)*4,11,18,"#62e6db");
+}
+    disk(x,y,40,ink);
+    disk(x,y,35,"#62e6db");
+    disk(x,y-4,31,"#aeffdf");
+    for (let k=0; k<2; k++) {
+        oval(x-13+k*26,y-7,7,12,ink);
+}
+    oval(x,y+12,6,9,ink);
+    pill(x,y-59,112,26,ink);
+    label(x,y-53,"TOOT! "+str(1+int((9-ghost[i])/(1+elapsed/140.0))),15,"#ffcb59");
+}
+function bucket(x,y) {
+    oval(x,y-5,16,19,ink);
+    oval(x,y-6,12,15,"#ffeecc");
+    box(x-17,y-5,34,22,ink);
+    box(x-13,y-4,26,17,"#478ccc");
+    oval(x,y-5,20,8,ink);
+    oval(x,y-5,16,5,"#79efff");
+    disk(x+6,y-6,3,cream);
+}
+function item(x,y,kind) {
+    if (kind == COAL) {
+        coal(x,y);
+}
+    else if (kind == WATER) {
+        bucket(x,y);
+}
+    else if (kind == BOOST) {
+        oval(x,y,22,15,ink);
+        oval(x,y,18,11,"#ef6e45");
+        oval(x,y-6,19,9,ink);
+        oval(x,y-6,15,5,"#ffd058");
+        for (let i=0; i<3; i++) {
+            disk(x-8+i*8,y-18+sin(elapsed*6+i)*3,3,cream);
+}
+}
+    else if (kind == PARCEL) {
+        parcel(x,y,elapsed,deadline<3);
+}
+}
+function keeper(i) {
+    let x = px[i];
+    let y = py[i];
+    actor(i,x,y,face[i],elapsed,walking[i],knocked[i]>0);
+    if (knocked[i] > 0) {
+        pill(x,y-52,103,27,ink);
+        label(x,y-46,"HELP "+str(1+int(knocked[i])),16,"#ffc465");
+}
+    else if (hands[i] != EMPTY) {
+        item(x,y-56,hands[i]);
+}
+    else {
+        pill(x,y-49,42,23,ink);
+        label(x,y-43,"P"+str(i+1),15,colors[i]);
+}
+}
+function flames(x,y) {
+    oval(x,y+23,37,11,"#be654a");
+    for (let i=0; i<3; i++) {
+        let h = 23+sin(elapsed*13+i*5)*7;
+        let u = x+i*19-19;
+        oval(u,y+15-h,17,h+3,ink);
+        oval(u,y+15-h,14,h,"#fa4a32");
+        oval(u,y+18-h*0.6,10,h*0.65,"#ffcf42");
+}
+    for (let i=0; i<4; i++) {
+        let s = int(95*elapsed+17*i)%68;
+        disk(x+sin(i*4+s*0.1)*25,y-24-s,5-s*0.06,"#ff9b27");
+}
+}
+function effects() {
+    if (rain > 0) {
+        box(0,0,1280,720,"#41428925");
+        for (let j=0; j<82; j++) {
+            let x = int(9700+j*367-elapsed*95)%1300;
+            let y = int(j*101+elapsed*463)%740;
+            line2(x,y,x-5,y+20,3,"#b1e6ff");
+}
+}
+    if (gust > 0) {
+        for (let j=0; j<10; j++) {
+            let x = 170-(1.25-gust)*148+j*6;
+            let y = 345+sin(j*3.9)*55;
+            disk(x,y,17+12*gust,"#cbe959ac");
+}
+        label(108,235,"WHOOSH!",25,ink);
+}
+    else if (bounce > 0) {
+        label(952,150-bounce*40,"CHUFF!",30,ink);
+}
+}
+function hud() {
+    for (let j=0; j<2; j++) {
+        let x = 166+j*948;
+        pill(x,46,282,57,ink);
+        label(x-86,53,["HULL","STEAM"][j],18,cream);
+        pill(x+42,46,166,19,"#634558");
+        let value = [hull,steam][j];
+        if (value > 0) {
+            pill(x-33+value*0.75,46,15+value*1.5,15,["#5addb3","#ffaf50"][j]);
+}
+}
+    pill(640,46,576,60,ink);
+    if (state == 0) {
+        label(640,56,"Last Train Standing",34,cream);
+}
+    else if (panic > 0) {
+        let task = "Tunnel! Use both TOOT stations";
+        if (signal_lights[0]) {
+            task = "Tunnel! Use the RIGHT horn";
+}
+        else if (signal_lights[1]) {
+            task = "Tunnel! Use the LEFT horn";
+}
+        label(640,54,task+"   "+str(1+int(panic))+"s",22,"#ffbc57");
+}
+    else if (steam < 25) {
+        label(640,54,"Low steam! Bring COAL to STOKE!",22,"#ffbc57");
+}
+    else {
+        label(640,54,"Haunted Pass   /   "+str(max(0,90-int(elapsed)))+"s left",24,cream);
+}
+    pill(640,674,1224,64,ink);
+    label(240,681,"P1   WASD   /   E use   /   Q toss",20,colors[0]);
+    label(1040,681,"P2   Arrows   /   Slash use   /   . toss",20,colors[1]);
+    label(635,681,"Esc  pause    R  reset    M  sound",16,cream);
+    if (state == 0) {
+        pill(640,580,938,78,ink);
+        label(640,573,"Stoke the boiler with coal. Toot the nearest horn to scare ghosts!",21,cream);
+        label(640,602,"MOVE TO START     /     Mix coal + water for overdrive",18,"#ffc954");
+}
+    else if (state == 1) {
+        if (crisis != 0) {
+            let prompt = ["","Grab WATER, then use it on the fire!","Use on the raccoon to save the coal!","Pick up the cursed mail, then toss it!"][crisis];
+            if (spread) {
+                prompt = "Two fires! Each needs a bucket of WATER";
+}
+            if (hands[0] == PARCEL || hands[1] == PARCEL) {
+                prompt = "Toss that parcel!   Q  /  Period";
+}
+            pill(640,606,652,45,ink);
+            label(640,613,prompt+"    "+str(1+int(deadline))+"s",21,"#ffd260");
+}
+        else if (knocked[0] > 0 || knocked[1] > 0) {
+            pill(640,606,590,45,ink);
+            label(640,613,"Use next to your partner to wake them up!",21,"#ffd260");
+}
+        if (notice > 0) {
+            pill(640,102,455,36,ink);
+            label(640,109,message,19,cream);
+}
+}
+    else {
+        pill(640,350,682,154,ink);
+        label(640,346,["","","Tea break","Off the rails!","Next stop, daylight!"][state],39,cream);
+        if (state == 2) {
+            label(640,387,"Esc to resume",22,colors[1]);
+}
+        else {
+            label(640,387,str(saved)+" saves   /   R to play again",22,colors[1]);
+}
+}
+}
+function paint() {
+    valley(track_time);
+    if (panic > 0) {
+        tunnel(track_time);
+}
+    engine(track_time);
+    for (let j=0; j<stations.length; j++) {
+        stand(j);
+}
+    if (crisis == FIRE) {
+        flames(fx,fy);
+        if (spread) {
+            flames(1180-fx,700-fy);
+}
+}
+    else if (crisis == THIEF) {
+        raccoon(fx,fy,elapsed);
+}
+    else if (crisis == MAIL && hands[0] != PARCEL && hands[1] != PARCEL) {
+        parcel(fx,fy,elapsed,deadline<3);
+}
+    for (let a_index=0; a_index<loose.length; a_index++) {
+        let a = loose[a_index];
+        item(a[0],a[1]-sin(a[4]*7.48)*36,a[5]);
+}
+    for (let i=0; i<2; i++) {
+        keeper(i);
+        if (ghost[i] >= 0) {
+            pest(i);
+}
+}
+    effects();
+    hud();
+}
+    const pause = () => { if (state === 1) state = 2; };
+    return {reset, tick, paint, pause};
+  })();
+  game.reset();
+  let last = performance.now();
+  function frame(now) {
+    pollPads();
+    game.tick(clamp((now-last)/1000,0,0.05));
+    last = now;
+    presses.clear();
+    ctx.clearRect(0,0,1280,720);
+    game.paint();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
