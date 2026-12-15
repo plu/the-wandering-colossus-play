@@ -1627,6 +1627,9 @@ function target(i) {
 }
     if (hands[i] == EMPTY) {
         for (let j=0; j<loose.length; j++) {
+            if (loose[j][5] == PARCEL) {
+                continue;
+}
             let d = dist(px[i]-loose[j][0],py[i]-loose[j][1]);
             if (d < min(best,48)) {
                 best = d;
