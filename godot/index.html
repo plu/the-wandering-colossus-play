@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en" data-game="bert">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Wandering Colossus · Godot</title>
+<style>
+  :root { color-scheme: dark; --bg: #14232b; --panel: #213940; --accent: #ffcf69; --link: #84ead8; --bar: 48px }
+  :root[data-game="train"] { --bg: #161427; --panel: #302541; --accent: #ffa76c; --link: #8df3e6 }
+  * { box-sizing: border-box }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-content: center;
+    background: var(--bg); color: #fff3da; font: 600 14px/1.35 ui-rounded, system-ui, sans-serif }
+  main { width: min(100vw, calc((100vh - var(--bar)) * 16 / 9));
+    width: min(100vw, calc((100dvh - var(--bar)) * 16 / 9)) }
+  nav { height: var(--bar); display: flex; align-items: center; gap: clamp(12px, 2vw, 24px); padding: 0 12px }
+  strong { color: var(--accent); margin-right: auto; font-size: 17px }
+  a { color: var(--link); text-underline-offset: 4px; text-decoration: none }
+  a:hover, #status a { text-decoration: underline }
+  #other { margin-right: auto }
+  #compact { display: none }
+  a[target] { color: #e3d8d0 }
+  button { font: inherit; color: var(--accent); background: var(--panel); border: 0; border-radius: 9px;
+    display: flex; align-items: center; gap: 7px; padding: 7px 10px; cursor: pointer }
+  button:hover { color: white }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+  #stage { aspect-ratio: 16 / 9; position: relative; background: var(--panel) }
+  #stage:fullscreen { display: grid; place-items: center; background: var(--bg) }
+  canvas { display: block; width: 100% !important; height: auto !important; aspect-ratio: 16 / 9; outline: none !important }
+  #stage:fullscreen canvas { width: min(100vw, 177.77778vh) !important }
+  #status { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center;
+    text-align: center; gap: 14px; padding: 12px; background: var(--panel) }
+  [hidden] { display: none !important }
+  #status b { font-size: clamp(16px, 3vw, 30px); color: var(--accent) }
+  progress { width: min(330px, 70vw); height: 14px; accent-color: var(--link) }
+  @media (max-width: 860px), (max-aspect-ratio: 1/1), (max-height: 535px) {
+    strong { display: none }
+  }
+  @media (max-width: 580px), (max-height: 400px) {
+    :root { --bar: 40px }
+    nav { padding: 0 6px; gap: 9px; font-size: 12px }
+    button span, #long { display: none }
+    #compact { display: inline }
+  }
+</style>
+</head>
+<body>
+<main>
+  <nav aria-label="Game options">
+    <strong>The Wandering Colossus</strong>
+    <a id="other" href="train.html" aria-label="Play Last Train Standing"><span id="long">Play Last Train Standing</span><span id="compact">Switch game</span> ↗</a>
+    <a href="../index.html">Lightweight</a>
+    <a href="licenses.txt" target="_blank" rel="noopener">Credits</a>
+    <button id="expand" type="button" aria-label="Fullscreen" hidden>
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M2 6V2H6 M10 2H14V6 M14 10V14H10 M6 14H2V10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg><span>Fullscreen</span>
+    </button>
+  </nav>
+  <div id="stage">
+    <canvas id="canvas" width="1280" height="720" tabindex="0" aria-label="The Wandering Colossus, local two-player co-op"></canvas>
+    <div id="status" role="status">
+      <b>The Wandering Colossus</b>
+      <progress aria-label="Loading"></progress>
+      <span id="message">Loading the Godot edition…</span>
+      <a href="../index.html" hidden>Play the lightweight edition</a>
+    </div>
+  </div>
+</main>
+<script src="engine.js"></script>
+<script>
+(() => {
+  const stage = document.querySelector('#stage');
+  const canvas = document.querySelector('#canvas');
+  const expand = document.querySelector('#expand');
+  const status = document.querySelector('#status');
+  const progress = status.querySelector('progress');
+  const message = document.querySelector('#message');
+  expand.hidden = !document.fullscreenEnabled;
+  expand.onclick = async () => {
+    try { await stage.requestFullscreen(); }
+    catch (error) { console.warn(error); }
+    canvas.focus();
+  };
+  document.addEventListener('fullscreenchange', () => canvas.focus());
+  canvas.addEventListener('contextmenu', event => event.preventDefault());
+  canvas.addEventListener('pointerdown', () => canvas.focus());
+
+  function onProgress(current, total) {
+    if (total > 0) {
+      progress.value = Math.min(1, current / total);
+      message.textContent = progress.value === 1 ? 'Starting the game…' :
+        'Loading the Godot edition… ' + Math.floor(progress.value * 100) + '%';
+    }
+  }
+
+  async function start() {
+    try {
+      const config = {"executable": "engine", "mainPack": "bert.pck", "fileSizes": {"bert.pck": 54688, "engine.wasm": 43699190}};
+      config.canvasResizePolicy = 1;
+      const engine = new Engine(config);
+      await engine.startGame({ canvas, onProgress });
+      status.hidden = true;
+      canvas.focus();
+    } catch (error) {
+      console.error(error);
+      progress.hidden = true;
+      message.textContent = 'Godot could not start. Check your connection and WebGL 2 support.';
+      status.querySelector('a').hidden = false;
+    }
+  }
+  start();
+})();
+</script>
+</body>
+</html>

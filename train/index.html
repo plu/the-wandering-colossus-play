@@ -9,16 +9,26 @@
   a { color: #ffda8e; text-decoration: none; font: bold 15px/36px system-ui, sans-serif }
   a:hover, a:focus-visible { text-decoration: underline }
   canvas { display: block; width: min(100vw, calc(177.77778vh - 64px)); width: min(100vw, calc(177.77778dvh - 64px)); height: auto }
+  nav { display: flex; align-items: center; gap: 18px }
+  .webgl { color: #ffda8e; text-decoration: underline; text-underline-offset: 3px }
+  @media (max-width: 610px) { nav span {display:none} nav, nav a {font-size:12px;gap:12px} }
 </style>
 </head>
 <body>
-<a href="../index.html">← Play The Wandering Colossus</a>
+<nav><a href="../index.html">← Play The Wandering Colossus</a>
+<a class="webgl" href="../godot/train.html" hidden>Godot WebGL</a></nav>
 <canvas width="1280" height="720" aria-label="Last Train Standing, a two-player co-op game">
   Use WASD, E, Q and arrows, slash, period. Escape pauses. R restarts. M toggles sound. N toggles music.
 </canvas>
 <script>
 (() => {
   "use strict";
+  if (typeof location !== "undefined" && /^https?:$/.test(location.protocol)) {
+    const edition = document.querySelector('.webgl');
+    fetch(edition.href, {method:'HEAD'}).then(response => {
+      if (response.ok) edition.hidden = false;
+    }).catch(() => {});
+  }
   const ctx = document.querySelector("canvas").getContext("2d");
   ctx.lineCap = "round";
   ctx.textAlign = "center";

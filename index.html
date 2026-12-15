@@ -9,16 +9,25 @@
   canvas { display: block; width: min(100vw, calc((100vh - 38px)*16/9)); width: min(100vw, calc((100dvh - 38px)*16/9)); height: auto }
   nav { display:flex; align-items:center; gap:20px; font: bold 15px system-ui; height:38px; color:#ffd266 }
   a { color:#7ee0e8; text-underline-offset:3px }
+  nav { display: flex; align-items: center; gap: 18px }
+  .webgl { color: #ffda8e; text-decoration: underline; text-underline-offset: 3px }
+  @media (max-width: 610px) { nav span {display:none} nav, nav a {font-size:12px;gap:12px} }
 </style>
 </head>
 <body>
-<nav><span>Wandering Colossus</span><a href="train/index.html">Play Last Train Standing →</a></nav>
+<nav><span>Wandering Colossus</span><a href="train/index.html">Play Last Train Standing →</a><a class="webgl" href="godot/index.html" hidden>Godot WebGL</a></nav>
 <canvas width="1280" height="720" aria-label="The Wandering Colossus, a two-player co-op game">
   Use WASD, E, Q and arrows, slash, period. Escape pauses. R restarts. M toggles sound. N toggles music.
 </canvas>
 <script>
 (() => {
   "use strict";
+  if (typeof location !== "undefined" && /^https?:$/.test(location.protocol)) {
+    const edition = document.querySelector('.webgl');
+    fetch(edition.href, {method:'HEAD'}).then(response => {
+      if (response.ok) edition.hidden = false;
+    }).catch(() => {});
+  }
   const ctx = document.querySelector("canvas").getContext("2d");
   ctx.lineCap = "round";
   ctx.textAlign = "center";
