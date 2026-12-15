@@ -18,7 +18,7 @@
 <body>
 <nav><span>Wandering Colossus</span><a href="train/index.html">Play Last Train Standing →</a><a class="webgl" href="godot/index.html" hidden>Godot WebGL</a></nav>
 <canvas width="1280" height="720" aria-label="The Wandering Colossus, a solo or two-player co-op game">
-  Up or Down to choose, E to select, F to switch solo and co-op. Use WASD, E, Q and arrows, slash, period. Escape pauses. R restarts. M toggles sound. N toggles music.
+  Up or Down to choose, E to select, F to switch solo and co-op. P1 uses arrows, slash and period. P2 uses WASD, E and Q. In solo, E and Q also work. Escape pauses. R restarts. M toggles sound. N toggles music.
 </canvas>
 <script>
 (() => {
@@ -163,8 +163,8 @@
   let usingPad = false;
   const pad_active = () => usingPad;
   const keys = [
-    ["KeyA","KeyD","KeyW","KeyS","KeyE","KeyQ","Escape","KeyR","KeyF","Backspace"],
-    ["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Slash","Period","Escape","KeyR","KeyF","Backspace"]
+    ["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Slash","Period","Escape","KeyR","KeyF","Backspace"],
+    ["KeyA","KeyD","KeyW","KeyS","KeyE","KeyQ","Escape","KeyR","KeyF","Backspace"]
   ];
   const down = new Set(), presses = new Set();
   addEventListener("keydown", e => {
@@ -208,7 +208,6 @@
     if (pads.some((row,i)=>row.some((v,k)=>v && !previous[i][k]))) usingPad=true;
   }
   const held = (i,k) => down.has(keys[i][k]) || !!pads[i][k];
-  const tapped = (i,k) => presses.has(keys[i][k]) || (!!pads[i][k] && !previous[i][k]);
 
   const desktop_build = () => false;
   const quit_game = () => {};
@@ -234,6 +233,8 @@ const crewLocker = {
   const read_locker = key => crewLocker.read(key);
   const write_locker = (key,value) => crewLocker.write(key,value);
   const game = (() => {
+    const tapped = (i,k) => presses.has(keys[i][k]) || (!!pads[i][k] && !previous[i][k])
+      || (solo && i===0 && (k===4 || k===5) && presses.has(keys[1][k]));
     let solo = false;
 let fx_time = 0.0;
 let action_time = [0.0,0.0];
@@ -3157,12 +3158,14 @@ function hud() {
         label(1050,681,"Start   Pause     Select   Reset",19,colors[1]);
 }
     else {
-        label(226,681,"WASD    E use    Q toss",20,colors[0]);
-        let keys = "Arrows    / use    . toss";
         if (solo) {
-            keys = "Esc   Pause     R   Reset";
+            label(226,681,"Arrows    E use    Q toss",20,colors[0]);
+            label(1050,681,"Slash use    . toss",20,colors[1]);
 }
-        label(1050,681,keys,20,colors[1]);
+        else {
+            label(226,681,"P1   Arrows    Slash use    . toss",20,colors[0]);
+            label(1050,681,"P2   WASD    E use    Q toss",20,colors[1]);
+}
 }
     let crew = "2 PLAYERS";
     if (solo) {
@@ -3324,7 +3327,10 @@ function draw_guide() {
 }
         label(700,y+9,tips[j],23,cream);
 }
-    let inputs = "WASD or arrows   •   E or / to use   •   Q or . to toss";
+    let inputs = "P1   Arrows, slash, period       P2   WASD, E, Q";
+    if (solo) {
+        inputs = "Arrows to move    •    E or / to use    •    Q or . to toss";
+}
     let browse = "Left / Right    Browse       Esc    Back";
     if (pad_active()) {
         inputs = "Move with the stick or D-pad    •    A to use    •    X to toss";

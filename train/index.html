@@ -19,7 +19,7 @@
 <nav><a href="../index.html">← Play The Wandering Colossus</a>
 <a class="webgl" href="../godot/train.html" hidden>Godot WebGL</a></nav>
 <canvas width="1280" height="720" aria-label="Last Train Standing, a two-player co-op game">
-  Use WASD, E, Q and arrows, slash, period. Escape pauses. R restarts. M toggles sound. N toggles music.
+  P1 uses arrows, slash and period. P2 uses WASD, E and Q. In solo, E and Q also work. Escape pauses. R restarts. M toggles sound. N toggles music.
 </canvas>
 <script>
 (() => {
@@ -162,8 +162,8 @@
     }
   }
   const keys = [
-    ["KeyA","KeyD","KeyW","KeyS","KeyE","KeyQ","Escape","KeyR","KeyF"],
-    ["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Slash","Period","Escape","KeyR","KeyF"]
+    ["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Slash","Period","Escape","KeyR","KeyF"],
+    ["KeyA","KeyD","KeyW","KeyS","KeyE","KeyQ","Escape","KeyR","KeyF"]
   ];
   const down = new Set(), presses = new Set();
   addEventListener("keydown", e => {
@@ -205,7 +205,6 @@
     });
   }
   const held = (i,k) => down.has(keys[i][k]) || !!pads[i][k];
-  const tapped = (i,k) => presses.has(keys[i][k]) || (!!pads[i][k] && !previous[i][k]);
 
   const desktop_build = () => false;
   const quit_game = () => {};
@@ -232,6 +231,8 @@ const crewLocker = {
   const read_locker = key => crewLocker.read(key);
   const write_locker = (key,value) => crewLocker.write(key,value);
   const game = (() => {
+    const tapped = (i,k) => presses.has(keys[i][k]) || (!!pads[i][k] && !previous[i][k])
+      || (solo && i===0 && (k===4 || k===5) && presses.has(keys[1][k]));
     let solo = false;
 let fx_time = 0.0;
 let action_time = [0.0,0.0];
@@ -2508,12 +2509,12 @@ function hud() {
         label(640,54,STOPS[stop_id]+"   /   "+str(max(0,end_time-int(elapsed)))+"s left",24,cream);
 }
     pill(640,674,1224,64,ink);
-    label(240,681,"P1   WASD   /   E use   /   Q toss",20,colors[0]);
+    label(240,681,"P1   Arrows    Slash use    . toss",20,colors[0]);
     if (solo) {
-        label(1040,681,"SOLO    /    A use    X toss",20,colors[1]);
+        label(1040,681,"SOLO    /    E use    Q toss",20,colors[1]);
 }
     else {
-        label(1040,681,"P2   Arrows   /   Slash use   /   . toss",20,colors[1]);
+        label(1040,681,"P2   WASD    E use    Q toss",20,colors[1]);
 }
     if (desktop_build()) {
         label(635,671,"Start  pause     Select  reset",16,cream);
@@ -2525,7 +2526,7 @@ function hud() {
 }
     if (state == 0) {
         pill(640,571,970,122,ink);
-        label(640,542,"Use (E or pad A)   •   Midnight Express   •   3 stops and a ghost inspector",23,"#ffc954");
+        label(640,542,"Use (E, / or pad A)   •   Midnight Express   •   3 stops and a ghost inspector",23,"#ffc954");
         label(640,568,"MOVE TO START a quick 90-second run",19,cream);
         label(640,592,"Stoke the boiler with coal. Toot the nearest horn to scare ghosts!",16,cream);
         label(421,618,mode_hint(),18,"#71efc8");

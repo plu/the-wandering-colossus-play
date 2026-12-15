@@ -116,7 +116,7 @@ const crewLocker = {
 
   async function start() {
     try {
-      const config = {"executable": "engine", "mainPack": "bert.pck", "fileSizes": {"bert.pck": 98224, "engine.wasm": 43699190}};
+      const config = {"executable": "engine", "mainPack": "bert.pck", "fileSizes": {"bert.pck": 98416, "engine.wasm": 43699190}};
       config.canvasResizePolicy = 1;
       const engine = new Engine(config);
       await engine.startGame({ canvas, onProgress });
