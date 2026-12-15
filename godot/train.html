@@ -70,6 +70,26 @@
 <script src="engine.js"></script>
 <script>
 (() => {
+  // Low five bits are earned charms. The next three select the equipped one.
+const crewLocker = {
+  read(key) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw === null || !/^[0-9]{1,3}$/.test(raw) || Number(raw) > 255) return 1;
+      return Number(raw);
+    } catch { return -1; }
+  },
+  write(key, value) {
+    try {
+      const previous = this.read(key);
+      if (previous < 0) return false;
+      localStorage.setItem(key, String(value | (previous & 31)));
+      return true;
+    } catch { return false; }
+  }
+};
+
+  window.crewLocker = crewLocker;
   const stage = document.querySelector('#stage');
   const canvas = document.querySelector('#canvas');
   const expand = document.querySelector('#expand');
@@ -96,7 +116,7 @@
 
   async function start() {
     try {
-      const config = {"executable": "engine", "mainPack": "train.pck", "fileSizes": {"train.pck": 59664, "engine.wasm": 43699190}};
+      const config = {"executable": "engine", "mainPack": "train.pck", "fileSizes": {"train.pck": 74608, "engine.wasm": 43699190}};
       config.canvasResizePolicy = 1;
       const engine = new Engine(config);
       await engine.startGame({ canvas, onProgress });
