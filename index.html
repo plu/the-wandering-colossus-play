@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%0A%20%20%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%23225554%22/%3E%0A%20%20%3Cpath%20fill%3D%22%23fff3da%22%20d%3D%22M7%2011a5%205%200%200%201%205-6%206%206%200%200%201%209%200%205%205%200%200%201%205%206%206%206%200%200%201%200%2011q-1%207-10%206-9%201-10-6a6%206%200%200%201%201-11%22/%3E%0A%20%20%3Cpath%20fill%3D%22%2349333f%22%20d%3D%22M9%2013Q0%208%203%2016q2%203%206%201c0%2012%2014%2012%2014%200q4%202%206-1%203-8-6-3-7-5-14%200%22/%3E%0A%20%20%3Cpath%20stroke%3D%22%23fff3da%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20d%3D%22M12%2016v1m8-1v1%22/%3E%0A%20%20%3Cpath%20fill%3D%22%23ffa396%22%20d%3D%22M13%2021h6l-3%203z%22/%3E%0A%3C/svg%3E%0A">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Wandering Colossus · v0.5</title>
+<title>The Wandering Colossus · v0.6</title>
 <style>
   body { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; justify-content: center; align-items: center; background: #19212a; overflow: hidden }
   canvas { display: block; width: min(100vw, calc((100vh - 38px)*16/9)); width: min(100vw, calc((100dvh - 38px)*16/9)); height: auto }
@@ -13,6 +13,33 @@
   nav { display: flex; align-items: center; gap: 18px }
   .webgl { color: #ffda8e; text-decoration: underline; text-underline-offset: 3px }
   @media (max-width: 610px) { nav span {display:none} nav, nav a {font-size:12px;gap:12px} }
+  body.touch { background:#231e32; touch-action:none; overscroll-behavior:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none }
+  .touch canvas { width:min(calc(100vw - 208px), calc((100dvh - 38px)*16/9)) }
+  .touch nav { font-size:12px; gap:14px }
+  .touch nav span { display:none }
+  #touch { font:bold 14px system-ui; color:#ffe4a8 }
+  #touch button, #stick { touch-action:none; -webkit-tap-highlight-color:transparent; color:#33223b; font:bold 16px system-ui; border:3px solid #fff0bd; background:#ffd061; box-shadow:0 5px #ad573e; border-radius:50%; width:76px; height:76px; padding:0 }
+  #touch button:active { transform:translateY(4px); box-shadow:none }
+  #touch #secondary { background:#83e5cf; border-color:#c3fff4; box-shadow:0 5px #288686; width:68px; height:68px; font-size:14px }
+  #touch #extra { position:fixed; right:12px; top:12px; height:42px; width:80px; background:#443652; border:2px solid #917896; color:#fff1ce; box-shadow:none; border-radius:16px; font-size:14px }
+  #stick, #actions { position:fixed; top:63%; transform:translateY(-50%) }
+  #actions { display:flex; flex-direction:column; align-items:center; gap:17px; right:14px }
+  #stick { left:6px; width:86px; height:86px; background:#493a55; border-color:#8f789a; box-shadow:inset 0 5px #362a46, 0 4px #191523 }
+  #stick i { position:absolute; inset:24px; border-radius:50%; background:#ffbe50; border:3px solid #ffeaae; box-shadow:0 4px #9f5039; pointer-events:none }
+  #stick b { position:absolute; inset:0; text-align:center; color:#ffdd96; font-size:13px; pointer-events:none }
+  #stick b:nth-child(2) { transform:rotate(90deg) }
+  #stick b:nth-child(3) { transform:rotate(180deg) }
+  #stick b:nth-child(4) { transform:rotate(270deg) }
+  #touch p { display:none }
+  @media (orientation:portrait) {
+    .touch canvas { width:100vw }
+    #touch { position:relative; height:240px; width:min(100vw,460px) }
+    #touch p { display:block; text-align:center }
+    #stick, #actions, #touch #extra { position:absolute }
+    #stick { left:6% }
+    #actions { right:7% }
+    #touch #extra { left:calc(50% - 40px); top:130px }
+  }
 </style>
 </head>
 <body>
@@ -20,6 +47,12 @@
 <canvas width="1280" height="720" aria-label="The Wandering Colossus, a solo or two-player co-op game">
   Up or Down to choose, E to select, F to switch solo and co-op. P1 uses arrows, slash and period. P2 uses WASD, E and Q. In solo, E and Q also work. Escape pauses. R restarts. M toggles sound. N toggles music.
 </canvas>
+<section id="touch" aria-label="Touch controls" hidden>
+  <p>Rotate for a larger play area</p>
+  <div id="stick" aria-label="Movement stick"><b>▲</b><b>▲</b><b>▲</b><b>▲</b><i></i></div>
+  <button id="extra" hidden></button>
+  <div id="actions"><button id="secondary"></button><button id="primary"></button></div>
+</section>
 <script>
 (() => {
   "use strict";
@@ -82,6 +115,7 @@
     } catch { /* Continue silently if the browser blocks audio. */ }
   }
   addEventListener("pointerdown", enableAudio);
+  addEventListener("pointerup", enableAudio);
   function cue(id) {
     if (muted || !master || audio.state !== "running") return;
     const [duration,...notes] = tunes[id];
@@ -192,9 +226,15 @@
     game.pause();
   });
   let pads = [[],[]], previous = pads;
+  let touchCoop = false, reserved = false;
   function pollPads() {
     previous = pads;
     const available = Array.from(navigator.getGamepads?.() || []).filter(Boolean);
+    // With one controller and two players, leave P1 on the touchscreen.
+    const reserve = touchCoop && available.length === 1;
+    if (reserve) available.unshift(null);
+    if (reserved !== reserve) previous = [previous[1], previous[0]];
+    reserved = reserve;
     pads = keys.map((_, i) => {
       const p = available[i];
       if (!p) return [];
@@ -207,7 +247,75 @@
     });
     if (pads.some((row,i)=>row.some((v,k)=>v && !previous[i][k]))) usingPad=true;
   }
-  const held = (i,k) => down.has(keys[i][k]) || !!pads[i][k];
+  const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+  const touch_active = () => touch && !usingPad;
+  const directions = new Set();
+  const held = (i,k) => down.has(keys[i][k]) || directions.has(keys[i][k]) || !!pads[i][k];
+  let refreshTouch = () => {};
+  function setupTouch(readState) {
+    document.body.classList.add("touch");
+    document.querySelector("#touch").hidden = false;
+    const stick = document.querySelector("#stick");
+    const thumb = stick.querySelector("i");
+    let finger = null;
+    function steer(e) {
+      if (e.pointerId !== finger) return;
+      const r = stick.getBoundingClientRect();
+      const x = e.clientX - r.left - r.width/2, y = e.clientY - r.top - r.height/2;
+      const scale = 23/Math.max(33, Math.hypot(x,y));
+      thumb.style.transform = "translate(" + x*scale + "px," + y*scale + "px)";
+      // Emit one tap per tilt for the menus, and continuous movement in play.
+      [-x,x,-y,y].forEach((amount,k) => {
+        const code = keys[0][k];
+        if (amount*scale > 8) {
+          if (!directions.has(code)) presses.add(code);
+          directions.add(code);
+        } else directions.delete(code);
+      });
+    }
+    function release() {
+      directions.clear();
+      finger = null;
+      thumb.style.transform = "";
+    }
+    stick.onpointerdown = e => {
+      if (finger !== null) return;
+      usingPad = false;
+      finger = e.pointerId;
+      stick.setPointerCapture(finger);
+      steer(e);
+    };
+    stick.onpointermove = steer;
+    stick.onpointercancel = stick.onpointerup = stick.onlostpointercapture = e => {
+      if (finger === e.pointerId) release();
+    };
+    addEventListener("blur", release);
+    addEventListener("resize", release);
+    const buttons = ["primary","secondary","extra"].map(id => document.querySelector("#"+id));
+    for (const button of buttons) {
+      button.onpointerdown = e => {
+        e.preventDefault();
+        usingPad = false;
+        presses.add(button.dataset.code);
+      };
+    }
+    let previousState;
+    refreshTouch = () => {
+      const current = readState();
+      if (previousState === current) return;
+      previousState = current;
+      const labels = [
+        ["Select","Locker","Mode"], ["Use","Toss","Pause"], ["Resume","Reset"],
+        ["Title"], ["Title"], ["Set off"], ["Equip","Back"], ["Next","Back"], ["Pick","Back"]
+      ][current];
+      const codes = current === 2 ? ["Escape","KeyR"] : ["Slash","Period",current === 0 ? "KeyF" : "Escape"];
+      buttons.forEach((button,i) => {
+        button.hidden = !labels[i];
+        button.textContent = labels[i] || "";
+        button.dataset.code = codes[i];
+      });
+    };
+  }
 
   const desktop_build = () => false;
   const quit_game = () => {};
@@ -1426,7 +1534,12 @@ function cover_choices(cursor,using_pad,t) {
     let change = "F   Switch";
     let confirm = "E or /   Select";
     let closet = "Q   Locker";
-    if (using_pad) {
+    if (touch_active()) {
+        change = "Mode";
+        confirm = "Select";
+        closet = "Locker";
+}
+    else if (using_pad) {
         change = "Y   Switch";
         confirm = "A   Select";
         closet = "X   Locker";
@@ -1731,6 +1844,7 @@ function landscape(zone,t,variant) {
 }
 const CAMP = 5;
 const GUIDE = 7;
+const ROSTER = 8;
 const FINISH = 9;
 const LEG_SECONDS = 100;
 const ROAD_NAMES = [["Inconvenient Forest"],["Mushroom Mile","Acorn Alley"],["Raincoat Ridge","Mulberry Mill"],["Toffee Rapids","Butter Bend"],["Waffle Wharf","Jam Junction"],["Maple Falls","Custard Cliffs"],["Glowworm Grove","Mosquito Pier"],["Lantern Lagoon","Croaking Creek"],["Moonbeam Marsh","Midnight Ferry"],["Goose Crossing","Goose Crossing"]];
@@ -1851,7 +1965,7 @@ function menu_input() {
     else if (pressed_by_crew(4)) {
         if (menu_pick < 2) {
             adventure = menu_pick == 0;
-            return 1;
+            return ROSTER;
 }
         cue(0);
         if (menu_pick == 2) {
@@ -2191,11 +2305,658 @@ function camp_map(using_pad) {
     atlas_card(0);
     atlas_card(1);
     let confirm = "E or /   Set off";
-    if (using_pad) {
+    if (touch_active()) {
+        confirm = "Set off";
+}
+    else if (using_pad) {
         confirm = "A   Set off";
 }
     label(464,682,"Left / Right   Choose",23,cream);
     label(814,682,confirm,23,"#ffca56");
+}
+const CREW_NAMES = ["Pepper","Button","Fizz","Turnip"];
+const CREW_SKILLS = ["Meals give Bert","Bells repel moths","Runs","Each rescue"];
+const CREW_EFFECTS = ["8 extra food","2 seconds longer","15% faster","repairs 4 wool"];
+function crew_eye(x,y,s,facing,down,blink) {
+    if (down) {
+        line2(x-3*s,y-3*s,x+3*s,y+3*s,3*s,ink);
+        line2(x-3*s,y+3*s,x+3*s,y-3*s,3*s,ink);
+}
+    else if (blink) {
+        plume(x-3*s,y,x+3*s,y,1.5*s,ink);
+}
+    else {
+        oval(x+facing*s,y,3.8*s,5*s,ink);
+        disk(x+facing*s+s,y-2*s,1.4*s,"#fffced");
+}
+}
+function fizz_face(x,y,s,facing,t,down,blink) {
+    for (let j=0; j<2; j++) {
+        let side = j*2-1;
+        let u = x+side*(15+2*sin(t*7+j))*s;
+        plume(x+side*9*s,y-15*s,u,y-28*s,2*s,ink);
+        disk(u,y-28*s,4*s,ink);
+        disk(u,y-29*s,2*s,"#fcae42");
+        disk(x+side*21*s,y-4*s,7*s,ink);
+        disk(x+side*21*s,y-4*s,4*s,"#ae553c");
+}
+    oval(x,y-4*s,25*s,19*s,ink);
+    oval(x,y-4*s,21*s,16*s,"#ae553c");
+    oval(x,y+2*s,21*s,10*s,"#ffd34c");
+    for (let j=0; j<2; j++) {
+        let u = x+(j*2-1)*11*s;
+        disk(u,y-6*s,12*s,ink);
+        disk(u,y-6*s,9*s,"#5cbec9");
+        disk(u,y-7*s,7*s,"#affcf4");
+        disk(u-3*s,y-11*s,2*s,"#ffffff");
+        crew_eye(u,y-6*s,s,facing,down,blink);
+}
+    oval(x+facing*s,y+6*s,4*s,3*s,ink);
+}
+function turnip_face(x,y,s,facing,t,down,blink) {
+    let pink = "#ffa4bb";
+    for (let j=0; j<2; j++) {
+        let side = j*2-1;
+        let u = x+side*10*s;
+        let v = u+(side*5+sin(t*5+j)*3)*s;
+        let tip = y-(25+sin(t*7+j)*2)*s;
+        if (down) {
+            v += side*9*s;
+            tip = y-12*s;
+}
+        plume(u,y-10*s,v,tip,8*s,ink);
+        plume(u,y-10*s,v,tip,5*s,pink);
+        plume(u,y-10*s,v,tip,2*s,"#d95173");
+}
+    oval(x,y-1*s,25*s,18*s,ink);
+    oval(x,y-1*s,21*s,14*s,pink);
+    for (let j=0; j<2; j++) {
+        let side = j*2-1;
+        oval(x+side*5*s,y+5*s,7*s,5*s,"#fff8df");
+        disk(x+side*15*s,y+3*s,3*s,"#f46689");
+        crew_eye(x+side*9*s,y-3*s,s,facing,down,blink);
+}
+    oval(x+facing*s,y+3*s,3*s,2*s,ink);
+    let u = x-facing*15*s;
+    for (let j=0; j<2; j++) {
+        plume(u,y-13*s,u-facing*(4+5*j)*s,y-(22-6*j)*s,4*s,ink);
+        plume(u,y-13*s,u-facing*(4+5*j)*s,y-(22-6*j)*s,2*s,"#70d98a");
+}
+    for (let rim=0; rim<2; rim++) {
+        for (let i=0; i<5; i++) {
+            disk(u+facing*i*2*s,y+(i-13)*s,(6-i*0.8-rim*2)*s,[ink,"#ff862b"][rim]);
+}
+}
+    disk(u,y-15*s,1.5*s,cream);
+}
+function caretaker(kind,slot,x,y,facing,t,walking,down,action,carrying) {
+    if (kind < 2) {
+        actor(kind,x,y,facing,t,walking,down,action,carrying);
+        return;
+}
+    let coat = "#ffd34c";
+    let apron = "#573141";
+    if (kind == 3) {
+        coat = "#ffa4bb";
+        apron = "#359573";
+}
+    let phase = t*17+slot;
+    let step = 0.0;
+    let swing = 0.0;
+    let lift = sin(t*4+slot)*1.5;
+    let reach = max(0,1-abs(action-0.20)/0.11);
+    let lean = facing*reach*6;
+    if (walking) {
+        step = sin(phase);
+        swing = cos(phase);
+        lean += facing*3;
+        lift = -abs(swing)*4;
+}
+    if (down) {
+        step = 0;
+        swing = 0;
+        lean = 0;
+        lift = 5;
+}
+    let v = y+lift-reach*3;
+    oval(x,y+25,25,7,"#9f583955");
+    for (let j=0; j<2; j++) {
+        let side = j*2-1;
+        let u = x+side*(11+step*6);
+        let foot_y = y+23+min(0,side*swing*9);
+        oval(u,foot_y,10,7,ink);
+        oval(u,foot_y,6,3,coat);
+        if (kind == 2 && ! down) {
+            let wing_y = v+sin(t*35)*4;
+            oval(x+side*23,wing_y,13,9,ink);
+            oval(x+side*23,wing_y,10,6,"#d3fbfc");
+}
+        let hx = x+side*(25+3*swing);
+        let hy = v+13+step*side*6;
+        if (carrying && ! down) {
+            hx = x+side*31;
+            hy = v-12-reach*9;
+}
+        else if (side == facing) {
+            hx += facing*14*reach;
+            hy -= 12*reach;
+}
+        plume(x+side*14,v+13,hx,hy,6,ink);
+        disk(hx,hy,8,ink);
+        disk(hx,hy,5,coat);
+}
+    oval(x,v+10,22,17,ink);
+    oval(x,v+10,18,13,apron);
+    if (kind == 2) {
+        oval(x,v+18,13,3,coat);
+}
+    else {
+        for (let j=0; j<2; j++) {
+            disk(x-8+j*16,v+16,2,"#ffe589");
+}
+}
+    let blink = sin(t*3+slot)>0.995;
+    if (kind == 2) {
+        fizz_face(x+lean,v,1,facing,t,down,blink);
+}
+    else {
+        turnip_face(x+lean,v,1,facing,t,down,blink);
+}
+}
+function crew_portrait(kind,x,y,t) {
+    let blink = sin(t*3+kind)>0.995;
+    if (kind == 0) {
+        plume(x,y-37,x-77,y-57,8,ink);
+        oval(x,y-40,53,35,ink);
+        oval(x,y-40,46,28,"#708299");
+        locker_plate(x-29,y-59,14,24,4,"#d4edee");
+        plume(x-58,y-30,x+58,y-30,8,ink);
+        oval(x,y+14,78,48,ink);
+        oval(x,y+14,70,40,"#ff674e");
+        for (let j=0; j<2; j++) {
+            let u = x-36+j*72;
+            disk(u,y-12,32,ink);
+            disk(u,y-12,25,"#fff8df");
+            crew_eye(u,y-12,3,1,false,blink);
+}
+        oval(x,y+31,28,14,ink);
+        oval(x,y+38,16,6,"#f78a96");
+}
+    else if (kind == 1) {
+        oval(x,y+28,58,47,ink);
+        oval(x,y+28,50,40,"#fff8df");
+        oval(x,y-23,87,53,ink);
+        oval(x,y-23,79,45,"#2080aa");
+        oval(x,y-31,76,37,"#4dd9e7");
+        oval(x-43,y-29,16,14,cream);
+        oval(x+8,y-44,22,16,cream);
+        disk(x+50,y-26,12,cream);
+        oval(x,y+4,74,16,ink);
+        oval(x,y+10,51,10,"#fff8df");
+        for (let j=0; j<2; j++) {
+            crew_eye(x-22+j*44,y+32,2.7,1,false,blink);
+}
+        disk(x,y+50,8,ink);
+}
+    else if (kind == 2) {
+        fizz_face(x,y+20,2.9,-1,t,false,blink);
+}
+    else {
+        turnip_face(x,y+20,2.8,-1,t,false,blink);
+}
+}
+function roster_card(id,x,active) {
+    let t = fx_time+id;
+    let y = 206;
+    let border = "#80556a";
+    let paper = "#ffedc8";
+    if (active) {
+        y -= 18;
+        border = "#ffbc42";
+        paper = "#fffbe1";
+}
+    locker_plate(x-136,y,272,332,22,ink);
+    locker_plate(x-130,y+6,260,313,18,border);
+    locker_plate(x-123,y+13,246,299,13,paper);
+    let bg = ["#ffa086","#82dedb","#ffd259","#f1a8cd"][id];
+    disk(x,y+110,92,ink);
+    disk(x,y+110,87,bg);
+    disk(x,y+110,72,"#fff9e249");
+    let bob = sin(t*3)*2;
+    if (active) {
+        bob *= 3;
+        flash_star(x-96,y+54,11+bob*0.5,ink);
+        flash_star(x+94,y+150,9-bob*0.5,ink);
+}
+    crew_portrait(id,x,y+110+bob,t);
+    label(x,y+237,CREW_NAMES[id],32,ink);
+    label(x,y+268,CREW_SKILLS[id],20,ink);
+    label(x,y+294,CREW_EFFECTS[id],21,"#146054");
+}
+function roster_board(picks,focus,using_pad) {
+    cover_sky(fx_time);
+    for (let i=0; i<10; i++) {
+        label(640+cos(i*0.6283)*5,78+sin(i*0.6283)*6,"Choose your crew",57,ink);
+}
+    label(640,75,"Choose your crew",57,cream);
+    let prompt = "Player "+str(focus+1)+"    •    Pick a caretaker";
+    if (solo) {
+        prompt = "Solo    •    Pick a caretaker";
+}
+    pill(640,125,530,48,ink);
+    label(640,134,prompt,25,["#ff9978","#70eee2"][focus]);
+    for (let id=0; id<4; id++) {
+        let x = 211+286*id;
+        roster_card(id,x,picks[focus]==id);
+        if (picks[focus] == id) {
+            let y = 170+sin(fx_time*5)*3;
+            plume(x-15,y-4,x,y+8,7,ink);
+            plume(x+15,y-4,x,y+8,7,ink);
+            plume(x-15,y-4,x,y+8,3,"#ffcc55");
+            plume(x+15,y-4,x,y+8,3,"#ffcc55");
+}
+}
+    for (let j=0; j<focus+1; j++) {
+        let x = 640+(2*j-focus)*160;
+        let fill = ["#ff9978","#70eee2"][j];
+        pill(x,584,272,65,ink);
+        caretaker(picks[j],j,x-86,581,1,fx_time,j==focus,false,0,false);
+        label(x+37,592,"P"+str(j+1)+"   "+CREW_NAMES[picks[j]],22,fill);
+}
+    let confirm = "E or /";
+    let back = "Q or .";
+    if (touch_active()) {
+        confirm = "Pick";
+        back = "Go";
+}
+    else if (using_pad) {
+        confirm = "A";
+        back = "B";
+}
+    if (solo || focus == 1) {
+        confirm += "   Start";
+}
+    else {
+        confirm += "   Confirm";
+}
+    pill(640,666,989,62,ink);
+    label(337,674,"Left / Right   Browse",21,cream);
+    label(640,674,confirm,23,"#ffcf61");
+    label(932,674,back+"   Back",21,cream);
+}
+function tax_badger(t,urgency,paid) {
+    let x = 132+sin(t*3)*4;
+    let y = 235+sin(t*5)*7;
+    let pace = sin(t*11);
+    let fur = "#43415b";
+    let coat = "#367976";
+    let chalk = "#fff8db";
+    let brass = "#ffca48";
+    if (paid) {
+        y += 22;
+        pace = 0;
+}
+    for (let j=0; j<2; j++) {
+        let side = 2*j-1;
+        let ankle = x+side*35;
+        let foot = y+196+12*pace*side;
+        plume(ankle,y+143,ankle,foot,19,ink);
+        plume(ankle,y+146,ankle,foot,13,coat);
+        oval(ankle+8,foot,30,17,ink);
+        oval(ankle+14,foot-7,12,4,"#9d7590");
+}
+    oval(x,y+113,73,71,ink);
+    oval(x,y+113,66,64,coat);
+    for (let j=0; j<7; j++) {
+        let u = x+(j-3)*16;
+        plume(u,y+92,u,y+161-3*abs(j-3),2,"#5ba299");
+}
+    oval(x+11,y+88,28,47,chalk);
+    for (let j=0; j<2; j++) {
+        disk(x+11,y+139+j*20,8,ink);
+        disk(x+11,y+139+j*20,5,brass);
+        let side = 2*j-1;
+        oval(x+11+side*18,y+96,20,14,ink);
+        oval(x+11+side*18,y+96,16,10,"#ed4054");
+}
+    disk(x+11,y+96,11,ink);
+    disk(x+11,y+96,7,"#ff7b5b");
+    let paper = y+78+pace*(6+10*urgency);
+    if (paid) {
+        paper += 48;
+}
+    plume(x+52,y+114,x+90,paper+51,19,ink);
+    locker_plate(x+67,paper-15,63,82,6,ink);
+    box(x+72,paper-10,53,72,chalk);
+    for (let j=0; j<3; j++) {
+        box(x+79,paper+3+10*j,39-5*j,4,"#be835a");
+}
+    disk(x+107,paper+45,12,"#d63f54");
+    flash_star(x+107,paper+45,6,brass);
+    plume(x+65,paper+47,x+76,paper+40,11,fur);
+    for (let j=0; j<2; j++) {
+        let u = x-58+j*116;
+        disk(u,y-54,29,ink);
+        disk(u,y-54,23,fur);
+        disk(u,y-54,14,"#ee928c");
+}
+    oval(x,y,93,82,ink);
+    oval(x,y,87,76,chalk);
+    for (let j=0; j<2; j++) {
+        let side = j*2-1;
+        plume(x+side*40,y-42,x+side*59,y+20,26,fur);
+}
+    oval(x+8,y+50,30,22,ink);
+    oval(x+9,y+54,19,7+8*urgency,"#e66262");
+    oval(x+11,y+26,51,29,chalk);
+    oval(x+13,y+28,23,14,ink);
+    oval(x+20,y+23,7,3,"#a78da0");
+    let slip = 35*int(paid);
+    plume(x-11,y-3+slip,x+28,y-3+slip,4,brass);
+    for (let j=0; j<2; j++) {
+        let ex = x-30+j*75;
+        let ey = y-8+slip;
+        disk(ex,ey,32,ink);
+        disk(ex,ey,28,brass);
+        disk(ex,ey,24,"#ceefed");
+        plume(ex-17,ey-5,ex-6,ey-16,3,"#ffffff");
+        if (paid) {
+            disk(ex,y-25,17,chalk);
+            disk(ex+4,y-22,5,ink);
+}
+        else {
+            disk(ex+8,ey+4,11,ink);
+            disk(ex+12,ey,4,chalk);
+            plume(ex-18,ey-33+17*j,ex+18,ey-16-17*j,6,ink);
+}
+}
+    let stamp = y+98-abs(pace)*24+38*int(paid);
+    plume(x-47,y+120,x-78,stamp+12,22,ink);
+    plume(x-47,y+120,x-78,stamp+12,15,coat);
+    plume(x-79,stamp-30,x-79,stamp+13,11,ink);
+    disk(x-79,stamp-25,17,ink);
+    disk(x-79,stamp-25,12,"#e56342");
+    pill(x-79,stamp+19,62,20,ink);
+    box(x-106,stamp+24,54,6,"#ef495b");
+    plume(x-88,stamp,x-69,stamp,12,fur);
+    if (paid) {
+        for (let i=0; i<3; i++) {
+            let a = t*6+i*2.094;
+            let u = x+82*sin(a);
+            let v = y-93+17*cos(a);
+            disk(u,v,14,ink);
+            disk(u,v,10,brass);
+            box(u-2,v-6,4,12,"#c66a30");
+}
+}
+}
+function pancake_baron(t,urgency,flat) {
+    let x = 137+sin(t*3)*5;
+    let y = 260+sin(t*5)*9;
+    let jam = "#b53352";
+    let syrup = "#9c3d21";
+    let gold = "#ffc449";
+    let stride = sin(t*7);
+    let gap = 35+3*stride;
+    if (flat) {
+        y += 68;
+        gap = 16;
+}
+    for (let j=0; j<2; j++) {
+        let side = j*2-1;
+        plume(x+side*52,y+45,x+side*78,y+120,36,ink);
+        plume(x+side*52,y+45,x+side*78,y+120,30,jam);
+        for (let k=0; k<3; k++) {
+            let u = x+side*(45+28*k);
+            let v = y+139+7*sin(t*7+j+k);
+            disk(u,v,20,ink);
+            disk(u,v,15,cream);
+            disk(u,v,4,ink);
+}
+}
+    for (let j=0; j<5; j++) {
+        let u = x+sin(t*5+j)*6;
+        let v = y+(2-j)*gap;
+        oval(u,v,102,40,ink);
+        oval(u,v,96,34,"#ce6228");
+        oval(u,v-8,96,30,"#ffcf68");
+        oval(u,v-12,83,22,"#eb923b");
+        for (let k=0; k<3; k++) {
+            disk(u+sin(j*3+k*9)*67,v+17+5*k,3,"#a3492b");
+}
+}
+    let top = y-2*gap-12;
+    oval(x,top,91,23,syrup);
+    for (let j=0; j<5; j++) {
+        let u = x-80+j*40;
+        let v = top+12+abs(j-2)*18+cos(t*3+j*13)*8;
+        plume(u,top,u,v,10,syrup);
+        disk(u-3,v-4,3,"#ec7541");
+}
+    let eyes = y+3;
+    for (let j=0; j<2; j++) {
+        let ex = x-30+77*j;
+        disk(ex,eyes,29,ink);
+        disk(ex,eyes,23,"#fff9d8");
+        if (flat) {
+            plume(ex-9,eyes-8,ex+9,eyes+8,4,ink);
+            plume(ex+9,eyes-8,ex-9,eyes+8,4,ink);
+}
+        else {
+            disk(ex+7,eyes+4,11,ink);
+            disk(ex+10,eyes,4,cream);
+            plume(ex-21,eyes-33+j*16,ex+21,eyes-17-j*16,7,ink);
+}
+}
+    oval(x+8,y+54,25,16+7*urgency,ink);
+    oval(x+9,y+60,14,8,"#ff8777");
+    for (let j=0; j<2; j++) {
+        let side = 2*j-1;
+        let end_y = y+25+9*stride*side+39*int(flat);
+        plume(x+8+side*20,y+37,x+8+side*59,end_y,10,ink);
+        oval(x+8+side*21,y+35,26,13,ink);
+}
+    oval(x+8,y+27,15,10,"#ed6332");
+    let crown = x-8+74*int(flat);
+    let band = top-8-abs(stride)*8;
+    for (let j=0; j<3; j++) {
+        let side = j-1;
+        let tip = band-48+16*abs(side);
+        plume(crown+side*27,band,crown+side*40,tip,13,ink);
+        plume(crown+side*27,band,crown+side*40,tip,8,gold);
+        disk(crown+side*40,tip,7,"#fff6b8");
+}
+    pill(crown,band,98,28,ink);
+    pill(crown,band,88,18,gold);
+    disk(crown,band,13,ink);
+    disk(crown,band,9,"#49e6cd");
+    disk(crown-3,band-3,3,cream);
+}
+function visitor(zone,t,phase,limit,remaining,using_pad) {
+    let portion = clamp(remaining/max(0.01,limit),0,1);
+    let done = phase == 3;
+    if (zone == 0) {
+        tax_badger(t,1-portion,done);
+}
+    else {
+        pancake_baron(t,1-portion,done);
+}
+    pill(640,603,990,61,ink);
+    for (let j=0; j<3; j++) {
+        let x = 201+36*j;
+        let tint = "#6b5063";
+        if (j < phase) {
+            tint = "#70e0b0";
+}
+        else if (j == phase) {
+            tint = "#ffcd58";
+}
+        disk(x,603,14,tint);
+        label(x,610,str(j+1),18,ink);
+}
+    if (done) {
+        label(650,612,["Paid in full. He ate the receipt.","His Majesty has gone flat."][zone],24,cream);
+        return;
+}
+    let command = "Press E or /";
+    if (touch_active()) {
+        command = "Tap Use";
+}
+    else if (using_pad) {
+        command = "Press A";
+}
+    let task = ["Cook a stew and take it to FEED.","Ring both bells in either order."][zone];
+    if (phase < 2) {
+        task = command+" at the "+["LEFT","RIGHT"][phase]+" bell with "+["an APPLE.","WATER."][zone];
+}
+    label(645,611,task,23,cream);
+    let timer = "#ffcd58";
+    if (remaining <= 3) {
+        timer = "#ff8466";
+}
+    pill(1053,603,100,39,timer);
+    label(1053,611,str(int(remaining+0.999))+"s",22,ink);
+    pill(640,97,360,16,ink);
+    pill(465+175*portion,97,8+350*portion,8,timer);
+}
+function swarm(x,y,t) {
+    let rim = "#3c2538";
+    oval(x,y+24,26,6,"#9f583955");
+    let bob = y-2+sin(t*5)*2;
+    for (let layer=0; layer<2; layer++) {
+        if (layer == 1) {
+            for (let j=0; j<4; j++) {
+                let v = bob-17+j*11;
+                let w = [14,21,25,24][j];
+                oval(x,v,w,11,rim);
+                oval(x,v,w-3,8,"#ee902b");
+                oval(x,v-2,w-5,5,"#ffca46");
+}
+            disk(x,bob+9,9,rim);
+            plume(x+13,bob+17,x+13,bob+24+sin(7*t)*3,3,"#ffbc26");
+}
+        for (let i=0; i<3; i++) {
+            let a = 3*t+i*2.0944;
+            if ((sin(a) >= 0) != (layer == 1)) {
+                continue;
+}
+            let u = x+cos(a)*32;
+            let v = bob+sin(a)*20+sin(a*4)*4;
+            let dir = 1-2*layer;
+            let flap = 5+sin(26*t+i)*2;
+            oval(u,v-6,6,flap+2,rim);
+            oval(u,v-6,4,flap,"#adfaff");
+            oval(u,v,11,8,rim);
+            oval(u,v,8,5,"#ffda36");
+            box(u-3*dir-2,v-5,4,10,rim);
+            disk(u+5*dir,v-1,2.4,rim);
+}
+}
+}
+function stampede(x,y,t) {
+    let rim = "#362036";
+    for (let i=0; i<3; i++) {
+        let phase = t*13+i*2.0944;
+        let u = x+[-20,20,0][i]+sin(phase)*2;
+        let floor_y = y+5;
+        if (i == 2) {
+            floor_y += 27;
+}
+        let v = floor_y-16-abs(sin(phase))*6;
+        oval(u,floor_y,17,5,"#9f583955");
+        for (let j=0; j<2; j++) {
+            let side = 2*j-1;
+            oval(u+9*side,v+16+4*side*cos(phase),5,4,rim);
+}
+        let wool_tint = ["#ffdeb4","#fff6d5","#ffffff"][i];
+        for (let layer=0; layer<2; layer++) {
+            let paint_color = [rim,wool_tint][layer];
+            for (let j=0; j<7; j++) {
+                let a = j*0.8976;
+                disk(u+12*cos(a),v+10*sin(a),8-3*layer,paint_color);
+}
+}
+        oval(u,v,18,4,rim);
+        oval(u,v+4,12,12,rim);
+        for (let j=0; j<2; j++) {
+            let side = 2*j-1;
+            disk(u+5*side,v+2,4,"#fff9de");
+            disk(u+4*side,v+3,2,rim);
+            line2(u+side,v+1,u+side*9,v-4,3,rim);
+}
+        oval(u,v+10,6,3,"#fc9283");
+}
+}
+function storm_cloud(x,y,t) {
+    let rim = "#30243e";
+    let v = y-9+sin(t*7)*3;
+    let glow = 0.5+0.5*sin(t*9);
+    oval(x,y+33,25,6,"#9f583955");
+    for (let layer=0; layer<2; layer++) {
+        let paint_color = [rim,"#ffde48"][layer];
+        let r = 7-layer*3;
+        plume(x+5,v+6,x-9,y+20,r,paint_color);
+        plume(x-9,y+20,x+9,y+17,r,paint_color);
+        plume(x+9,y+17,x-4,y+36,r,paint_color);
+}
+    for (let layer=0; layer<2; layer++) {
+        let paint_color = [rim,"#7361a4"][layer];
+        disk(x-21,v+1,17-4*layer,paint_color);
+        disk(x+22,v+1,16-4*layer,paint_color);
+        disk(x+1,v-8,23-4*layer,paint_color);
+        oval(x,v+5,28-4*layer,16-4*layer,paint_color);
+}
+    oval(x-3,v-20,10,5,"#ac9add");
+    for (let i=0; i<2; i++) {
+        let side = 2*i-1;
+        disk(x+10*side,v,9,rim);
+        disk(x+10*side,v,5+glow,"#ffef7a");
+        oval(x+9*side,v+1,2,4,rim);
+        plume(x+3*side,v-3,x+18*side,v-10,3,rim);
+        disk(x+side*25,y+18+4*glow,2+glow,"#ffca44");
+}
+    oval(x,v+10,4,2+2*glow,rim);
+}
+function cheese_wheel(x,y,t) {
+    let rim = "#452537";
+    oval(x,y+31,27,6,"#9f583955");
+    let v = y-2-abs(sin(t*4))*4;
+    let spin = t*4;
+    for (let layer=0; layer<2; layer++) {
+        let u = x-4+layer*7;
+        let paint_color = ["#e97129","#ffda54"][layer];
+        for (let j=0; j<49; j++) {
+            let a = spin+0.5+j*0.11;
+            let dx = cos(a);
+            let dy = sin(a);
+            disk(u+dx*28,v+dy*28,5,rim);
+}
+        for (let side=0; side<2; side++) {
+            let a = spin+0.5+side*5.28;
+            plume(u,v,u+cos(a)*28,v+sin(a)*28,5,rim);
+}
+        for (let j=0; j<49; j++) {
+            let a = spin+0.5+j*0.11;
+            line2(u,v,u+cos(a)*27,v+sin(a)*27,4,paint_color);
+}
+        disk(u,v,2,paint_color);
+}
+    for (let j=0; j<5; j++) {
+        let a = spin+[0.97,1.96,2.72,3.8,5.08][j];
+        let r = [4,3,5,4,6][j];
+        let hx = x+3+cos(a)*20;
+        let hy = v+sin(a)*20;
+        disk(hx,hy,r,"#fff28d");
+        disk(hx,hy-1,r,"#dd7629");
+}
+    for (let i=0; i<2; i++) {
+        let side = 2*i-1;
+        let ex = x+3-9*cos(spin)-6*side*sin(spin);
+        let ey = v-9*sin(spin)+6*side*cos(spin);
+        disk(ex,ey,7,rim);
+        disk(ex,ey,5,"#fffbd9");
+        disk(ex+cos(spin)*2,ey+sin(spin)*2,2.5,rim);
+}
 }
 const EMPTY = 0;
 const APPLE = 1;
@@ -2205,6 +2966,11 @@ const EGG = 4;
 const FIRE = 1;
 const THIEF = 2;
 const NEST = 3;
+const BEES = 4;
+const HERD = 5;
+const STORM = 6;
+const CHEESE = 7;
+const PROBLEMS = ["","Grab WATER, then use it on the fire!","Use on the monkey to save lunch!","Pick up the egg, then toss it!","Bring an APPLE to the hive!","Ring both bells to turn the stampede!","Ring the glowing bell before lightning strikes!","Catch the rolling cheese with Use!"];
 const REVIVE = 6;
 const RESCUE = 7;
 const PICKUP = 8;
@@ -2242,10 +3008,21 @@ let gust = 0.0;
 let message = "";
 let notice = 0.0;
 let saved = 0;
+let picks = [0,1];
+let choosing = 0;
+let needed_bells = [false,false];
+let visiting = false;
+let phase = 0;
+let visit_left = 0.0;
 function reset() {
     clear_effects();
     reset_charms("wandering-colossus.bert.crew.v1");
     clear_trail();
+    choosing = 0;
+    visiting = false;
+    phase = 0;
+    visit_left = 0.0;
+    needed_bells = [false,false];
     px = [470.0,710.0];
     py = [350.0,350.0];
     face = [1,-1];
@@ -2274,6 +3051,41 @@ function reset() {
     notice = 0.0;
     saved = 0;
 }
+function choose_caretaker() {
+    if (pressed_by_crew(5) || pressed_by_crew(9) || pressed_by_crew(6)) {
+        if (choosing > 0) {
+            choosing -= 1;
+}
+        else {
+            state = 0;
+            adventure = false;
+}
+        return;
+}
+    if (pressed_by_crew(0) || pressed_by_crew(1)) {
+        picks[choosing] = (picks[choosing]+1+2*int(pressed_by_crew(0)))%4;
+        cue(0);
+}
+    if (pressed_by_crew(4)) {
+        if (choosing+1 < crew_size()) {
+            choosing += 1;
+            cue(4);
+            return;
+}
+        state = 1;
+        if (charm_slot == TIN) {
+            hands = [APPLE,WATER];
+            if (solo) {
+                hands[1] = EMPTY;
+                pot = WATER;
+}
+}
+        if (adventure) {
+            next_crisis = 5.0;
+            say("Goose Crossing or bust!",4);
+}
+}
+}
 function dist(x,y) {
     return sqrt(x*x+y*y);
 }
@@ -2292,7 +3104,7 @@ function target(i) {
 }
 }
     if (crisis != 0 && near_hazard(px[i],py[i],min(best,70))) {
-        if (crisis == THIEF || (crisis == FIRE && hands[i] == WATER) || (crisis == NEST && hands[other] != EGG)) {
+        if (crisis == CHEESE || (crisis == BEES && hands[i] == APPLE) || crisis == THIEF || (crisis == FIRE && hands[i] == WATER) || (crisis == NEST && hands[other] != EGG)) {
             return RESCUE;
 }
 }
@@ -2315,19 +3127,20 @@ function say(words,sound) {
     notice = 1.65;
     cue(sound);
 }
-function solve(words) {
+function solve(words,who) {
+    needed_bells = [false,false];
     crisis = 0;
     spread = false;
     saved += 1;
-    wool = min(100,wool+2*int(perks[MEDIC])+4*int(on_road(5,1)));
+    wool = min(100,wool+4*int(picks[who] == 3)+2*int(perks[MEDIC])+4*int(on_road(5,1)));
     food = min(100,food+8*int(perks[LUNCH])+10*int(on_road(2,1)));
     if (saved == 3) {
         earn_charm(TIMER);
 }
     say(words,4);
 }
-function feed(meal) {
-    food = min(100,food+(34+20*int(perks[PIE]))*(1+int(on_road(4,1))));
+function feed(meal,who) {
+    food = min(100,food+8*int(picks[who] == 0)+(34+20*int(perks[PIE]))*(1+int(on_road(4,1))));
     if (on_road(1,1)) {
         wool = min(100,wool+3);
 }
@@ -2350,12 +3163,15 @@ function feed(meal) {
         loose = [];
         if (crisis == THIEF) {
             burst(fx,fy,"#ffc54c",3);
-            solve("Monkey blown away!");
+            solve("Monkey blown away!",who);
 }
         say("Turbo toot!   +"+str(repair)+" wool",8);
 }
     else {
         cue(2);
+}
+    if (visiting && region() == 0 && phase == 2 && meal == STEW) {
+        visit_step();
 }
     if (leg_index == FINISH && stunned_for <= 0 && (honk == 1 || (honk == 3 && meal == STEW))) {
         beat_honk();
@@ -2381,7 +3197,7 @@ function cook(i) {
 function near_hazard(x,y,r) {
     return dist(x-fx,y-fy) < r || (spread && dist(x-1180+fx,y-700+fy) < r);
 }
-function douse(x,y) {
+function douse(x,y,who) {
     if (dist(x-fx,y-fy) < 70) {
         burst(fx,fy,"#38aee9",2);
 }
@@ -2397,7 +3213,7 @@ function douse(x,y) {
         say("One more fire!",0);
 }
     else {
-        solve("Soggy sheep saved!");
+        solve("Soggy sheep saved!",who);
 }
 }
 function drop_item(i) {
@@ -2419,7 +3235,17 @@ function interact(i) {
     else if (j == RESCUE) {
         if (crisis == THIEF) {
             burst(fx,fy,"#ffc54c",3);
-            solve("Banana bandit evicted!");
+            solve("Banana bandit evicted!",i);
+}
+        else if (crisis == BEES) {
+            hands[i] = EMPTY;
+            burst(fx,fy,"#ffc54c",3);
+            solve("Pollination payment accepted!",i);
+}
+        else if (crisis == CHEESE) {
+            burst(fx,fy,"#ffc54c",3);
+            food = min(100,food+12);
+            solve("Emergency fondue!  +12 food",i);
 }
         else if (crisis == NEST) {
             drop_item(i);
@@ -2428,7 +3254,7 @@ function interact(i) {
 }
         else {
             hands[i] = EMPTY;
-            douse(px[i],py[i]);
+            douse(px[i],py[i],i);
 }
 }
     else if (j >= PICKUP) {
@@ -2450,7 +3276,7 @@ function interact(i) {
 }
 }
     else if (j == 3 && (hands[i] == APPLE || hands[i] == STEW)) {
-        feed(hands[i]);
+        feed(hands[i],i);
         hands[i] = EMPTY;
 }
     else if (j == 4) {
@@ -2458,6 +3284,21 @@ function interact(i) {
 }
     else if (j == 0 || j == 1) {
         pulse[j] = 0.48;
+        if (visiting) {
+            visit_bell(i,j);
+            return;
+}
+        if (needed_bells[j]) {
+            needed_bells[j] = false;
+            if (! needed_bells[1-j]) {
+                if (crisis == HERD) {
+                    solve("Herd immunity!",i);
+}
+                else {
+                    solve("Storm scared off!",i);
+}
+}
+}
         if (task_active && region() == 2 && j == task_progress%2) {
             progress_task();
 }
@@ -2465,7 +3306,7 @@ function interact(i) {
         for (let side=0; side<2; side++) {
             if ((j == side || perks[BELLS]) && moth[side] >= 0) {
                 burst([56+moth[side]*26,1224-moth[side]*35][side],347,"#db7fef",3);
-                moth[side] = -3.0-2*int(perks[CHIME])-3*int(on_road(6,1));
+                moth[side] = -3.0-2*int(picks[i] == 1)-2*int(perks[CHIME])-3*int(on_road(6,1));
 }
 }
         if (leg_index == FINISH && stunned_for <= 0 && honk%2 == 0) {
@@ -2481,7 +3322,7 @@ function interact(i) {
 }
 function encounter() {
     if (deck.length == 0) {
-        deck = [FIRE,THIEF,NEST];
+        deck = [FIRE,THIEF,NEST,BEES,HERD,STORM,CHEESE];
 }
     let slot = randi()%deck.length;
     crisis = deck[slot];
@@ -2497,6 +3338,13 @@ function encounter() {
 }
     else {
         next_crisis += 14.0+7*int(solo);
+}
+    needed_bells = [false,false];
+    if (crisis == HERD) {
+        needed_bells = [true,true];
+}
+    else if (crisis == STORM) {
+        needed_bells[randi()%2] = true;
 }
     deadline = emergency_time();
     has_spread = false;
@@ -2531,6 +3379,10 @@ function hazards(dt) {
         return;
 }
     deadline -= dt;
+    if (crisis == CHEESE) {
+        fx = 590+sin(elapsed*1.6)*114;
+        fy = 350+cos(elapsed*3.2)*24;
+}
     if (crisis == FIRE && deadline < 5 && ! has_spread && ! perks[DRIZZLE] && ! on_road(4,0)) {
         spread = true;
         has_spread = true;
@@ -2546,6 +3398,18 @@ function hazards(dt) {
     else if (crisis == THIEF) {
         food = max(0,food-32);
         say("Monkey stole Bert's lunch!",5);
+}
+    else if (crisis == BEES) {
+        food = max(0,food-24);
+        say("Bees took 24 food!",5);
+}
+    else if (crisis == CHEESE) {
+        wool -= 10;
+        say("Cheese escaped!   -10 wool",5);
+}
+    else if (crisis == HERD || crisis == STORM) {
+        wool -= 14;
+        say("Fleece frazzled!   -14 wool",5);
 }
     else {
         let victim = 0;
@@ -2567,6 +3431,7 @@ function hazards(dt) {
 }
     crisis = 0;
     spread = false;
+    needed_bells = [false,false];
 }
 function move_player(i,dt) {
     if (solo && i == 1) {
@@ -2583,7 +3448,7 @@ function move_player(i,dt) {
         face[i] = dx;
 }
     walking[i] = dx != 0 || dy != 0;
-    let speed = 245*(1+0.3*int(perks[BOOTS])+0.15*int(on_road(1,0)))*dt/max(1,dist(dx,dy));
+    let speed = 245*(1+0.15*int(picks[i] == 2)+0.3*int(perks[BOOTS])+0.15*int(on_road(1,0)))*dt/max(1,dist(dx,dy));
     px[i] += dx*speed;
     py[i] += dy*speed;
     let edge = max(1,dist((px[i]-590)/333.0,(py[i]-350)/171.0));
@@ -2610,7 +3475,7 @@ function move_player(i,dt) {
             dx = face[i];
 }
         if (hands[i] == EGG) {
-            solve("Eggspress delivery!");
+            solve("Eggspress delivery!",i);
 }
         loose.push([px[i],py[i],dx*540,dy*540,0.42,hands[i],i]);
         hands[i] = EMPTY;
@@ -2636,14 +3501,14 @@ function projectiles(dt) {
                 earn_charm(MITT);
 }
             a[4] = -2;
-            feed(a[5]);
+            feed(a[5],a[6]);
             if (a[5] == STEW) {
                 return;
 }
 }
         else if (a[5] == WATER && crisis == FIRE && near_hazard(a[0],a[1],53)) {
             a[4] = -2;
-            douse(a[0],a[1]);
+            douse(a[0],a[1],a[6]);
 }
         else if (dist((a[0]-590)/338.0,(a[1]-350)/174.0) >= 1) {
             a[4] = 0;
@@ -2714,6 +3579,95 @@ function choose_upgrade() {
         knocked = [0.0,0.0];
         begin_honk();
 }
+}
+function visit_limit() {
+    let seconds = 10.0+4*int(solo);
+    if (region() == 0 && phase == 2) {
+        seconds += 8.0;
+}
+    return seconds;
+}
+function begin_visit() {
+    visiting = true;
+    phase = 0;
+    visit_left = visit_limit();
+    notice = 0.0;
+    panic = 0.0;
+    rain = 0.0;
+    moth = [-1.0,-1.0];
+    knocked = [0.0,0.0];
+    loose = [];
+    hands = [EMPTY,EMPTY];
+    pot = EMPTY;
+    cue(9);
+}
+function visit_step() {
+    phase += 1;
+    visit_left = visit_limit();
+    burst(147,260,"#ffd34d",3);
+    cue(4);
+    if (phase == 2 && region() == 1) {
+        needed_bells = [true,true];
+}
+    if (phase == 3) {
+        visit_left = 1.4;
+        wool = min(100,wool+10);
+        notice = 0.0;
+}
+}
+function visit_bell(i,side) {
+    if (phase < 2) {
+        let order = [APPLE,WATER][region()];
+        if (side == phase && hands[i] == order) {
+            hands[i] = EMPTY;
+            visit_step();
+}
+        else {
+            say("Bring "+["an apple","water"][region()]+" to the "+["left","right"][phase]+" bell!",0);
+}
+}
+    else if (phase == 2 && needed_bells[side]) {
+        needed_bells[side] = false;
+        if (! needed_bells[1-side]) {
+            visit_step();
+}
+        else {
+            cue(1);
+}
+}
+}
+function open_map() {
+    visiting = false;
+    offer_pair();
+    state = CAMP;
+    cue(4);
+}
+function visit_tick(dt) {
+    visit_left -= dt;
+    notice = max(0,notice-dt);
+    gust = max(0,gust-dt);
+    if (phase == 3) {
+        if (visit_left <= 0) {
+            open_map();
+}
+        return;
+}
+    if (visit_left <= 0) {
+        wool -= 15;
+        check_heart();
+        if (wool <= 0) {
+            state = 3;
+            cue(7);
+            return;
+}
+        visit_left = visit_limit();
+        say("Late fee!   -15 wool",5);
+}
+    for (let i=0; i<2; i++) {
+        pulse[i] = max(0,pulse[i]-dt);
+        move_player(i,dt);
+}
+    projectiles(dt);
 }
 function beat_honk() {
     honk += 1;
@@ -2800,7 +3754,7 @@ function tick(dt) {
         meter_change(0,wool-old_hp);
         meter_change(1,food-old_energy);
 }
-    score(state == 1,panic > 0 || leg_index == FINISH || wool < 25);
+    score(state == 1,visiting || panic > 0 || leg_index == FINISH || wool < 25);
 }
 function check_heart() {
     if (wool <= 0 && use_heart()) {
@@ -2833,20 +3787,10 @@ function advance(dt) {
 }
     if (state == 0) {
         state = menu_input();
-        if (state != 1) {
-            return;
+        return;
 }
-        if (charm_slot == TIN) {
-            hands = [APPLE,WATER];
-            if (solo) {
-                hands[1] = EMPTY;
-                pot = WATER;
-}
-}
-        if (adventure) {
-            next_crisis = 5.0;
-            say("Goose Crossing or bust!",4);
-}
+    if (state == ROSTER) {
+        choose_caretaker();
         return;
 }
     if (state >= 3 && state <= 4 && pressed_by_crew(4)) {
@@ -2869,8 +3813,12 @@ function advance(dt) {
     if (state != 1) {
         return;
 }
-    elapsed += dt;
     bounce = max(0,bounce-dt);
+    if (visiting) {
+        visit_tick(dt);
+        return;
+}
+    elapsed += dt;
     hazards(dt);
     if (adventure && leg_index < FINISH) {
         let local_time = elapsed-leg_index*LEG_SECONDS;
@@ -2925,9 +3873,12 @@ function advance(dt) {
         cue(7);
 }
     else if (adventure && leg_index < FINISH && elapsed >= (leg_index+1)*LEG_SECONDS) {
-        offer_pair();
-        state = CAMP;
-        cue(4);
+        if (leg_index == 2 || leg_index == 5) {
+            begin_visit();
+}
+        else {
+            open_map();
+}
 }
     else if (! adventure && elapsed >= 90) {
         state = 4;
@@ -2958,13 +3909,23 @@ function stand(j) {
     disk(x,y,40,"#ab6345");
     disk(x,y-5,37,"#f1ae63");
     if (j < 2) {
+        let sign_x = x-15*int(j == 0);
+        if (needed_bells[j] || (visiting && j == phase)) {
+            let order = "RING!";
+            if (visiting && phase < 2) {
+                order = ["APPLE","WATER"][region()];
+}
+            pill(sign_x,y-66,89,31,ink);
+            label(sign_x,y-60,order,18,"#ffcf47");
+            disk(x,y,54+3*sin(fx_time*9),"#ffce5466");
+}
         if (leg_index == FINISH && honk%2 == 0 && stunned_for <= 0) {
-            pill(x,y-66,106,28,ink);
+            pill(sign_x,y-66,89,28,ink);
             if (bell_time[j] > 0) {
-                label(x,y-60,"READY",16,"#72e0a9");
+                label(sign_x,y-60,"READY",16,"#72e0a9");
 }
             else {
-                label(x,y-60,"RING!",16,"#ffc652");
+                label(sign_x,y-60,"RING!",16,"#ffc652");
 }
 }
         if (pulse[j] > 0) {
@@ -3071,7 +4032,9 @@ function item(x,y,kind) {
 function keeper(i) {
     let x = px[i];
     let y = py[i];
-    actor(i,x,y,face[i],fx_time,walking[i],knocked[i]>0,action_time[i],hands[i]!=EMPTY);
+    oval(x,y+24,27,9,ink);
+    oval(x,y+24,23,6,colors[i]);
+    caretaker(picks[i],i,x,y,face[i],fx_time,walking[i],knocked[i]>0,action_time[i],hands[i]!=EMPTY);
     if (knocked[i] > 0) {
         pill(x,y-52,103,27,ink);
         let words = "HELP ";
@@ -3136,7 +4099,10 @@ function hud() {
 }
 }
     pill(640,46,576,60,ink);
-    if (leg_index == FINISH) {
+    if (visiting) {
+        label(640,54,["The Tax Badger","Baron von Flapjack"][region()],27,"#ffcc6d");
+}
+    else if (leg_index == FINISH) {
         label(640,54,"The Extremely Territorial Goose",25,"#ffc652");
 }
     else if (panic > 0) {
@@ -3153,7 +4119,16 @@ function hud() {
         label(640,54,ROAD_NAMES[leg_index][branch()]+"   /   "+str(max(0,until-int(elapsed)))+"s left",24,cream);
 }
     pill(640,674,1224,64,ink);
-    if (pad_active()) {
+    if (touch_active()) {
+        label(226,681,"Stick to move",22,colors[0]);
+        if (solo) {
+            label(1050,681,"Use near a station",22,colors[1]);
+}
+        else {
+            label(1050,681,"P2   Gamepad or WASD",20,colors[1]);
+}
+}
+    else if (pad_active()) {
         label(226,681,"A   Use      X   Toss",22,colors[0]);
         label(1050,681,"Start   Pause     Select   Reset",19,colors[1]);
 }
@@ -3180,7 +4155,10 @@ function hud() {
 }
     label(640,670,crew+"     •     "+run,18,cream);
     let controls = "Esc pause    R reset    /    "+music_status();
-    if (pad_active()) {
+    if (touch_active()) {
+        controls = "Move to aim a toss";
+}
+    else if (pad_active()) {
         controls = "Left stick or D-pad to move";
 }
     label(640,693,controls,16,"#ffcf74");
@@ -3191,17 +4169,28 @@ function hud() {
         camp_map(pad_active());
 }
     else if (state == 1) {
-        if (leg_index == FINISH) {
+        if (visiting) {
+            visitor(region(),fx_time,phase,visit_limit(),visit_left,pad_active());
+}
+        else if (leg_index == FINISH) {
             goose_gauge();
 }
         else if (crisis != 0) {
-            let prompt = ["","Grab WATER, then use it on the fire!","Use on the monkey to save lunch!","Pick up the egg, then toss it!"][crisis];
+            let prompt = PROBLEMS[crisis];
+            if (crisis == STORM || crisis == HERD) {
+                if (! needed_bells[0] || ! needed_bells[1]) {
+                    prompt = "Ring the "+["LEFT","RIGHT"][int(needed_bells[1])]+" bell!";
+}
+}
             if (spread) {
                 prompt = "Two fires! Each needs a bucket of WATER";
 }
             if (hands[0] == EGG || hands[1] == EGG) {
                 prompt = "Toss that egg!   Q  /  Period";
-                if (pad_active()) {
+                if (touch_active()) {
+                    prompt = "Tap Toss to throw the egg!";
+}
+                else if (pad_active()) {
                     prompt = "Press X to toss the egg!";
 }
 }
@@ -3219,7 +4208,7 @@ function hud() {
 }
         if (notice > 0) {
             let y = 102;
-            if (leg_index == FINISH) {
+            if (leg_index == FINISH || visiting) {
                 y = 136;
 }
             pill(640,y,390,36,ink);
@@ -3281,6 +4270,12 @@ function run_summary() {
 }
 }
 }
+    if (touch_active()) {
+        action = "Tap Title to play again";
+        if (state == 2) {
+            action = "Resume your run or Reset to return to the title";
+}
+}
     label(640,485,action,21,"#80ecc2");
 }
 function draw_guide() {
@@ -3332,7 +4327,11 @@ function draw_guide() {
         inputs = "Arrows to move    •    E or / to use    •    Q or . to toss";
 }
     let browse = "Left / Right    Browse       Esc    Back";
-    if (pad_active()) {
+    if (touch_active()) {
+        inputs = "Move with the stick    •    Tap Use or Toss with your other thumb";
+        browse = "Left / Right    Browse       Back    Return to title";
+}
+    else if (pad_active()) {
         inputs = "Move with the stick or D-pad    •    A to use    •    X to toss";
         browse = "Left / Right    Browse       B    Back";
 }
@@ -3345,6 +4344,10 @@ function draw_guide() {
 function paint() {
     if (state == 0) {
         title_page(menu_pick,pad_active());
+        return;
+}
+    if (state == ROSTER) {
+        roster_board(picks,choosing,pad_active());
         return;
 }
     if (state == GUIDE) {
@@ -3371,6 +4374,18 @@ function paint() {
     else if (crisis == NEST && hands[0] != EGG && hands[1] != EGG) {
         egg(fx,fy,elapsed,deadline<3);
 }
+    else if (crisis == BEES) {
+        swarm(fx,fy,elapsed);
+}
+    else if (crisis == HERD) {
+        stampede(fx,fy,elapsed);
+}
+    else if (crisis == STORM) {
+        storm_cloud(fx,fy,elapsed);
+}
+    else if (crisis == CHEESE) {
+        cheese_wheel(fx,fy,elapsed);
+}
     for (let a_index=0; a_index<loose.length; a_index++) {
         let a = loose[a_index];
         flight_shadow(a,["","#ffad47","#43cffe","#fa7846","#fff4b6"][a[5]]);
@@ -3391,6 +4406,13 @@ function paint() {
 }
     hud();
 }
+    if (touch) {
+      solo = true;
+      setupTouch(() => {
+        touchCoop = !solo;
+        return state;
+      });
+    }
     const pause = () => { if (state === 1) state = 2; };
     return {reset, tick, paint, pause};
   })();
@@ -3403,6 +4425,7 @@ function paint() {
     presses.clear();
     ctx.clearRect(0,0,1280,720);
     game.paint();
+    refreshTouch();
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
